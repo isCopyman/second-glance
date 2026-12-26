@@ -66,7 +66,7 @@ async function capture(run,output,mount){
         'diffEditor.renderMarginRevertIcon':false,'diffEditor.hideUnchangedRegions.enabled':false,
         'scm.showInputActionButton':false,'git.openRepositoryInParentFolders':'never',
         'git.autofetch':false,'git.showProgress':false,'git.decorations.enabled':false,
-        'terminal.integrated.fontSize':23,'terminal.integrated.lineHeight':1.15,
+        'terminal.integrated.fontSize':22,'terminal.integrated.lineHeight':1.2,'terminal.integrated.letterSpacing':-1,
         'terminal.integrated.shellIntegration.enabled':false,'terminal.integrated.gpuAcceleration':'off',
         'secondGlance.uiLanguage':'zh-CN','secondGlance.confirmFileAccepts':false,
         'secondGlance.confirmFolderAccepts':false,'git.showActionButton':{publish:false,sync:false},
@@ -259,7 +259,7 @@ exports.run=async()=>{
         env:{...process.env,ELECTRON_RUN_AS_NODE:'1',SECOND_GLANCE_WORKSPACE_STORAGE:storage}});
     const [read]=JSON.parse(cli('comments','--json')).comments;
     assert.equal(read.id,comment.id);
-    cli('reply',read.id,'--as','借阅助手','-m','不算，已改为两个开放日。');
+    cli('reply',read.id,'--as','借阅助手','-m','不算。要改成『两个开放日』吗？');
     const shown=await wait(async()=>(await cmd('secondGlance.provideComments')).find(t=>t.comments.length===2),'agent reply');
     await shown.reveal(undefined,{focus:0});
     await sleep(650);
