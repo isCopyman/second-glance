@@ -1,0 +1,3 @@
+# Secondary fixture
+
+Baseline content.

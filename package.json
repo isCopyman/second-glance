@@ -1,0 +1,1038 @@
+{
+  "name": "second-glance",
+  "displayName": "Second Glance",
+  "description": "%extension.description%",
+  "version": "0.21.0",
+  "publisher": "highbro",
+  "author": "virtushda (fork from TinyTigerPan (Fork from Wizyoung))",
+  "icon": "resources/marketplace-icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/isCopyman/second-glance"
+  },
+  "engines": {
+    "vscode": "^1.145.0"
+  },
+  "enabledApiProposals": [
+    "editorInsets",
+    "documentSyntaxHighlighting",
+    "contribDiffEditorGutterToolBarMenus",
+    "contribEditorContentMenu",
+    "commentReveal"
+  ],
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onView:secondGlance.changesView",
+    "onView:secondGlance.settingsView",
+    "onView:secondGlance.checkpointsView",
+    "onCommand:secondGlance.toggleRecording",
+    "onCommand:secondGlance.startRecording",
+    "onCommand:secondGlance.rescanPendingScope",
+    "onCommand:secondGlance.createCheckpoint",
+    "onCommand:secondGlance.stopRecording"
+  ],
+  "contributes": {
+    "configurationDefaults": {
+      "comments.openView": "never"
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "secondGlance",
+          "title": "%viewContainer.title%",
+          "icon": "resources/record-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "secondGlance": [
+        {
+          "id": "secondGlance.changesView",
+          "name": "%view.changes%",
+          "type": "webview"
+        },
+        {
+          "id": "secondGlance.settingsView",
+          "name": "%view.settings%",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "secondGlance.checkpointsView",
+          "name": "%view.checkpoints%",
+          "when": "secondGlance.checkpointsEnabled"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "%configuration.title%",
+      "properties": {
+        "secondGlance.commentButton": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.commentButton.description%"
+        },
+        "secondGlance.showHover": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.showHover.description%"
+        },
+        "secondGlance.showDeletedLinesBadge": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.showDeletedLinesBadge.description%"
+        },
+        "secondGlance.uiLanguage": {
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "en",
+            "zh-CN"
+          ],
+          "enumDescriptions": [
+            "%config.uiLanguage.enum.auto%",
+            "%config.uiLanguage.enum.en%",
+            "%config.uiLanguage.enum.zhCN%"
+          ],
+          "description": "%config.uiLanguage.description%"
+        },
+        "secondGlance.reviewMode": {
+          "type": "string",
+          "default": "gitDiff",
+          "enum": [
+            "gitDiff",
+            "blocks",
+            "trackChanges"
+          ],
+          "enumDescriptions": [
+            "%config.reviewMode.enum.gitDiff%",
+            "%config.reviewMode.enum.blocks%",
+            "%config.reviewMode.enum.trackChanges%"
+          ],
+          "description": "%config.reviewMode.description%"
+        },
+        "secondGlance.blocksButtonStyle": {
+          "type": "string",
+          "default": "floating",
+          "enum": [
+            "floating",
+            "codeLens",
+            "both"
+          ],
+          "enumDescriptions": [
+            "%config.blocksButtonStyle.enum.floating%",
+            "%config.blocksButtonStyle.enum.codeLens%",
+            "%config.blocksButtonStyle.enum.both%"
+          ],
+          "description": "%config.blocksButtonStyle.description%"
+        },
+        "secondGlance.gitDiffCodeLens": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.gitDiffCodeLens.description%"
+        },
+        "secondGlance.highlightAddedLines": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.highlightAddedLines.description%"
+        },
+        "secondGlance.highlightModifiedLines": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.highlightModifiedLines.description%"
+        },
+        "secondGlance.highlightWordChanges": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.highlightWordChanges.description%"
+        },
+        "secondGlance.showRemovedTextInline": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.showRemovedTextInline.description%"
+        },
+        "secondGlance.openPendingFilesAsDiff": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.openPendingFilesAsDiff.description%"
+        },
+        "secondGlance.defaultOpenMode": {
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "webview",
+            "inline",
+            "nativeInline",
+            "sideBySide",
+            "original",
+            "splitOriginalWebview"
+          ],
+          "enumDescriptions": [
+            "%config.defaultOpenMode.enum.auto%",
+            "%config.defaultOpenMode.enum.webview%",
+            "%config.defaultOpenMode.enum.inline%",
+            "%config.defaultOpenMode.enum.nativeInline%",
+            "%config.defaultOpenMode.enum.sideBySide%",
+            "%config.defaultOpenMode.enum.original%",
+            "%config.defaultOpenMode.enum.splitOriginalWebview%"
+          ],
+          "description": "%config.defaultOpenMode.description%"
+        },
+        "secondGlance.openWebviewBeside": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.openWebviewBeside.description%"
+        },
+        "secondGlance.webviewDefaultSplit": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.webviewDefaultSplit.description%"
+        },
+        "secondGlance.showFullFilePaths": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.showFullFilePaths.description%"
+        },
+        "secondGlance.showFolders": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.showFolders.description%"
+        },
+        "secondGlance.showFlatViewSubdirectories": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.showFlatViewSubdirectories.description%"
+        },
+        "secondGlance.sortOrder": {
+          "type": "string",
+          "default": "time",
+          "enum": [
+            "time",
+            "name"
+          ],
+          "enumDescriptions": [
+            "%config.sortOrder.enum.time%",
+            "%config.sortOrder.enum.name%"
+          ],
+          "description": "%config.sortOrder.description%"
+        },
+        "secondGlance.confirmReversions": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.confirmReversions.description%"
+        },
+        "secondGlance.confirmFileAccepts": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.confirmFileAccepts.description%"
+        },
+        "secondGlance.confirmFolderReversions": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.confirmFolderReversions.description%"
+        },
+        "secondGlance.confirmFolderAccepts": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.confirmFolderAccepts.description%"
+        },
+        "secondGlance.confirmBaselineResets": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.confirmBaselineResets.description%"
+        },
+        "secondGlance.useGitIgnoreExcludes": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.useGitIgnoreExcludes.description%"
+        },
+        "secondGlance.useBuiltInExcludes": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.useBuiltInExcludes.description%"
+        },
+        "secondGlance.useUnityExcludes": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.useUnityExcludes.description%"
+        },
+        "secondGlance.useLatexExcludes": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.useLatexExcludes.description%"
+        },
+        "secondGlance.useVSCodeExcludes": {
+          "type": "boolean",
+          "default": true,
+          "deprecationMessage": "%config.useVSCodeExcludes.deprecation%",
+          "description": "%config.useVSCodeExcludes.description%"
+        },
+        "secondGlance.useVSCodeFilesExcludes": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.useVSCodeFilesExcludes.description%"
+        },
+        "secondGlance.useVSCodeSearchExcludes": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.useVSCodeSearchExcludes.description%"
+        },
+        "secondGlance.useVSCodeWatcherExcludes": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.useVSCodeWatcherExcludes.description%"
+        },
+        "secondGlance.watchExclude": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "description": "%config.watchExclude.description%"
+        },
+        "secondGlance.trackInclude": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "description": "%config.trackInclude.description%"
+        },
+        "secondGlance.skipKnownBinaryFiles": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.skipKnownBinaryFiles.description%"
+        },
+        "secondGlance.autoStartRecording": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.autoStartRecording.description%"
+        },
+        "secondGlance.checkpoints.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.checkpointsEnabled.description%"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "secondGlance.toggleRecording",
+        "title": "%command.toggleRecording.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(record)"
+      },
+      {
+        "command": "secondGlance.startRecording",
+        "title": "%command.startRecording.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(record)"
+      },
+      {
+        "command": "secondGlance.stopRecording",
+        "title": "%command.stopRecording.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "secondGlance.rescanPendingScope",
+        "title": "%command.rescanPendingScope.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "secondGlance.clearDiffs",
+        "title": "%command.clearDiffs.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "secondGlance.revertAllChanges",
+        "title": "%command.revertAllChanges.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(close)"
+      },
+      {
+        "command": "secondGlance.keepAllChanges",
+        "title": "%command.keepAllChanges.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "secondGlance.revertFolderChanges",
+        "title": "%command.revertFolderChanges.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(close)"
+      },
+      {
+        "command": "secondGlance.keepFolderChanges",
+        "title": "%command.keepFolderChanges.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "secondGlance.revertFile",
+        "title": "%command.revertFile.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(close)"
+      },
+      {
+        "command": "secondGlance.showInlineDiff",
+        "title": "%command.showInlineDiff.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.showNativeInlineDiff",
+        "title": "%command.showNativeInlineDiff.title%",
+        "category": "%category.secondGlance%",
+        "icon": {
+          "dark": "resources/diff-inline-dark.svg",
+          "light": "resources/diff-inline-light.svg"
+        }
+      },
+      {
+        "command": "secondGlance.showSideBySideDiff",
+        "title": "%command.showSideBySideDiff.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "secondGlance.showSideBySideDiffActive",
+        "title": "%command.showSideBySideDiffActive.title%",
+        "category": "%category.secondGlance%",
+        "icon": {
+          "dark": "resources/diff-sbs-dark.svg",
+          "light": "resources/diff-sbs-light.svg"
+        }
+      },
+      {
+        "command": "secondGlance.showInlineDiffActive",
+        "title": "%command.showInlineDiffActive.title%",
+        "category": "%category.secondGlance%",
+        "icon": {
+          "dark": "resources/diff-inline-dark.svg",
+          "light": "resources/diff-inline-light.svg"
+        }
+      },
+      {
+        "command": "secondGlance.showNativeInlineDiffActive",
+        "title": "%command.showNativeInlineDiffActive.title%",
+        "category": "%category.secondGlance%",
+        "icon": {
+          "dark": "resources/diff-inline-dark.svg",
+          "light": "resources/diff-inline-light.svg"
+        }
+      },
+      {
+        "command": "secondGlance.revertBlock",
+        "title": "%command.revertBlock.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(close)"
+      },
+      {
+        "command": "secondGlance.keepBlock",
+        "title": "%command.keepBlock.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "secondGlance.openPendingBlock",
+        "title": "%command.openPendingBlock.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.showPendingTree",
+        "title": "%command.showPendingTree.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "secondGlance.showPendingFlat",
+        "title": "%command.showPendingFlat.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "secondGlance.reverseReviewDecision",
+        "title": "%command.reverseReviewDecision.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.goToBlock",
+        "title": "%command.goToBlock.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.previousBlock",
+        "title": "%command.previousBlock.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "secondGlance.nextBlock",
+        "title": "%command.nextBlock.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(arrow-down)"
+      },
+      {
+        "command": "secondGlance.rejectBlockAtCursor",
+        "title": "%command.rejectBlockAtCursor.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(close)"
+      },
+      {
+        "command": "secondGlance.keepBlockAtCursor",
+        "title": "%command.keepBlockAtCursor.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "secondGlance.rejectActiveFile",
+        "title": "%command.rejectActiveFile.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.keepActiveFile",
+        "title": "%command.keepActiveFile.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.addComment",
+        "title": "%command.addComment.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(comment)"
+      },
+      {
+        "command": "secondGlance.submitComment",
+        "title": "%command.submitComment.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.replyComment",
+        "title": "%command.replyComment.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.discardComment",
+        "title": "%command.discardComment.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.resolveComment",
+        "title": "%command.resolveComment.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "secondGlance.reopenComment",
+        "title": "%command.reopenComment.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(issue-reopened)"
+      },
+      {
+        "command": "secondGlance.deleteComment",
+        "title": "%command.deleteComment.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "secondGlance.editComment",
+        "title": "%command.editComment.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "secondGlance.saveComment",
+        "title": "%command.saveComment.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.cancelEditComment",
+        "title": "%command.cancelEditComment.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.keepDiffHunk",
+        "title": "%command.keepDiffHunk.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "secondGlance.copyDiffHunk",
+        "title": "%command.copyDiffHunk.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "secondGlance.openOriginalFile",
+        "title": "%command.openOriginalFile.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "secondGlance.openDiffDefault",
+        "title": "%command.openDiffDefault.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.previousPendingFile",
+        "title": "%command.previousPendingFile.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "secondGlance.nextPendingFile",
+        "title": "%command.nextPendingFile.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.revertAllBlocksInFile",
+        "title": "%command.revertAllBlocksInFile.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.keepAllBlocksInFile",
+        "title": "%command.keepAllBlocksInFile.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "secondGlance.showWebviewDiff",
+        "title": "%command.showWebviewDiff.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "secondGlance.showWebviewDiffActive",
+        "title": "%command.showWebviewDiffActive.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "secondGlance.showOriginalAndWebviewSplit",
+        "title": "%command.showOriginalAndWebviewSplit.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.selectReviewMode",
+        "title": "%command.selectReviewMode.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.selectBlocksButtonStyle",
+        "title": "%command.selectBlocksButtonStyle.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.selectDefaultOpenMode",
+        "title": "%command.selectDefaultOpenMode.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.selectSortOrder",
+        "title": "%command.selectSortOrder.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.excludeFromReview",
+        "title": "%command.excludeFromReview.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.editWatchExcludes",
+        "title": "%command.editWatchExcludes.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.editTrackIncludes",
+        "title": "%command.editTrackIncludes.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.showSettings",
+        "title": "%view.settings%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.searchSettings",
+        "title": "%command.searchSettings.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(search)"
+      },
+      {
+        "command": "secondGlance.selectUiLanguage",
+        "title": "%command.selectUiLanguage.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.openNativeSettings",
+        "title": "%command.openNativeSettings.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.configureProposedApi",
+        "title": "%command.configureProposedApi.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.toggleReviewStyle",
+        "title": "%command.toggleReviewStyle.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.createCheckpoint",
+        "title": "%command.createCheckpoint.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(add)"
+      },
+      {
+        "command": "secondGlance.refreshCheckpoints",
+        "title": "%command.refreshCheckpoints.title%",
+        "category": "%category.secondGlance%",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "secondGlance.enableCheckpoints",
+        "title": "%command.enableCheckpoints.title%",
+        "category": "%category.secondGlance%"
+      },
+      {
+        "command": "secondGlance.openCheckpointDiff",
+        "title": "%command.openCheckpointDiff.title%",
+        "category": "%category.secondGlance%"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        { "command": "secondGlance.toggleRecording", "when": "false" },
+        { "command": "secondGlance.stopRecording", "when": "false" },
+        {
+          "command": "secondGlance.submitComment",
+          "when": "false"
+        },
+        {
+          "command": "secondGlance.replyComment",
+          "when": "false"
+        },
+        {
+          "command": "secondGlance.discardComment",
+          "when": "false"
+        },
+        {
+          "command": "secondGlance.resolveComment",
+          "when": "false"
+        },
+        {
+          "command": "secondGlance.reopenComment",
+          "when": "false"
+        },
+        {
+          "command": "secondGlance.deleteComment",
+          "when": "false"
+        },
+        {
+          "command": "secondGlance.editComment",
+          "when": "false"
+        },
+        {
+          "command": "secondGlance.saveComment",
+          "when": "false"
+        },
+        {
+          "command": "secondGlance.cancelEditComment",
+          "when": "false"
+        },
+        {
+          "command": "secondGlance.openPendingBlock",
+          "when": "false"
+        },
+        {
+          "command": "secondGlance.openCheckpointDiff",
+          "when": "false"
+        },
+        {
+          "command": "secondGlance.keepDiffHunk",
+          "when": "false"
+        },
+        {
+          "command": "secondGlance.copyDiffHunk",
+          "when": "false"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "secondGlance.addComment",
+          "when": "resourceScheme == file",
+          "group": "0_second-glance@1"
+        }
+      ],
+      "editor/content": [
+        {
+          "command": "secondGlance.addComment",
+          "when": "resourceScheme == file && editorHasSelection && secondGlance.commentButton",
+          "group": "navigation@1"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "secondGlance.resolveComment",
+          "when": "commentController == second-glance-comments && commentThread == open",
+          "group": "navigation@1"
+        },
+        {
+          "command": "secondGlance.reopenComment",
+          "when": "commentController == second-glance-comments && commentThread == resolved",
+          "group": "navigation@1"
+        },
+        {
+          "command": "secondGlance.deleteComment",
+          "when": "commentController == second-glance-comments && commentThread =~ /^(open|resolved)$/",
+          "group": "navigation@2"
+        }
+      ],
+      "comments/commentThread/context": [
+        {
+          "command": "secondGlance.submitComment",
+          "when": "commentController == second-glance-comments && commentThreadIsEmpty",
+          "group": "inline@1"
+        },
+        {
+          "command": "secondGlance.discardComment",
+          "when": "commentController == second-glance-comments && commentThreadIsEmpty",
+          "group": "inline@2"
+        },
+        {
+          "command": "secondGlance.replyComment",
+          "when": "commentController == second-glance-comments && !commentThreadIsEmpty",
+          "group": "inline@1"
+        }
+      ],
+      "comments/comment/title": [
+        {
+          "command": "secondGlance.editComment",
+          "when": "commentController == second-glance-comments && comment == own",
+          "group": "inline@1"
+        }
+      ],
+      "comments/comment/context": [
+        {
+          "command": "secondGlance.saveComment",
+          "when": "commentController == second-glance-comments",
+          "group": "inline@1"
+        },
+        {
+          "command": "secondGlance.cancelEditComment",
+          "when": "commentController == second-glance-comments",
+          "group": "inline@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "secondGlance.openDiffDefault",
+          "when": "resourceScheme == file && secondGlance.isRecording",
+          "group": "2_main@1"
+        },
+        {
+          "command": "secondGlance.excludeFromReview",
+          "when": "resourceScheme == file && secondGlance.isRecording",
+          "group": "2_main@2"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "secondGlance.showSettings",
+          "when": "view == secondGlance.changesView",
+          "group": "layout@2"
+        },
+        {
+          "command": "secondGlance.searchSettings",
+          "when": "view == secondGlance.settingsView",
+          "group": "navigation"
+        },
+        {
+          "command": "secondGlance.createCheckpoint",
+          "when": "view == secondGlance.checkpointsView && secondGlance.checkpointsEnabled",
+          "group": "navigation@1"
+        },
+        {
+          "command": "secondGlance.refreshCheckpoints",
+          "when": "view == secondGlance.checkpointsView && secondGlance.checkpointsEnabled",
+          "group": "navigation@2"
+        },
+        {
+          "command": "secondGlance.showPendingTree",
+          "when": "view == secondGlance.changesView && !secondGlance.showFolders",
+          "group": "layout@1"
+        },
+        {
+          "command": "secondGlance.showPendingFlat",
+          "when": "view == secondGlance.changesView && secondGlance.showFolders",
+          "group": "layout@1"
+        },
+        {
+          "command": "secondGlance.startRecording",
+          "when": "view == secondGlance.changesView && !secondGlance.isRecording",
+          "group": "recording"
+        },
+        {
+          "command": "secondGlance.stopRecording",
+          "when": "view == secondGlance.changesView && secondGlance.isRecording",
+          "group": "recording"
+        },
+        {
+          "command": "secondGlance.rescanPendingScope",
+          "when": "view == secondGlance.changesView && secondGlance.isRecording",
+          "group": "recording@1"
+        },
+        {
+          "command": "secondGlance.previousPendingFile",
+          "when": "view == secondGlance.changesView",
+          "group": "review@2"
+        },
+        {
+          "command": "secondGlance.nextPendingFile",
+          "when": "view == secondGlance.changesView",
+          "group": "review@3"
+        },
+        {
+          "command": "secondGlance.clearDiffs",
+          "when": "view == secondGlance.changesView",
+          "group": "review@1"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "secondGlance.showNativeInlineDiffActive",
+          "when": "secondGlance.isRecording && resourceScheme == file && !isInDiffEditor",
+          "group": "navigation@-40"
+        },
+        {
+          "command": "secondGlance.openOriginalFile",
+          "when": "secondGlance.isRecording && isInDiffEditor && diffEditorOriginalUri =~ /^second-glance-original:/",
+          "group": "navigation@-30"
+        },
+        {
+          "command": "secondGlance.rejectActiveFile",
+          "when": "secondGlance.isRecording && secondGlance.activeEditorHasPending",
+          "group": "navigation@-20"
+        },
+        {
+          "command": "secondGlance.keepActiveFile",
+          "when": "secondGlance.isRecording && secondGlance.activeEditorHasPending",
+          "group": "navigation@-10"
+        },
+        {
+          "command": "secondGlance.nextPendingFile",
+          "when": "secondGlance.isRecording && secondGlance.activeReviewFinished && secondGlance.hasPending",
+          "group": "navigation@-10"
+        }
+      ],
+      "diffEditor/gutter/selection": [
+        {
+          "command": "secondGlance.keepDiffHunk",
+          "when": "diffEditorOriginalUri =~ /^second-glance-original:/",
+          "group": "primary@20"
+        },
+        {
+          "command": "secondGlance.copyDiffHunk",
+          "when": "diffEditorOriginalUri =~ /^second-glance-original:/",
+          "group": "primary@30"
+        }
+      ],
+      "diffEditor/gutter/hunk": [
+        {
+          "command": "secondGlance.keepDiffHunk",
+          "when": "diffEditorOriginalUri =~ /^second-glance-original:/",
+          "group": "primary@20"
+        },
+        {
+          "command": "secondGlance.copyDiffHunk",
+          "when": "diffEditorOriginalUri =~ /^second-glance-original:/",
+          "group": "primary@30"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "pretest": "node scripts/check-private.mjs",
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -b && npm run build:webview",
+    "typecheck:webview": "tsc -p tsconfig.webview.json",
+    "build:webview": "npm run typecheck:webview && node esbuild.webview.js",
+    "watch": "tsc -b --watch",
+    "test": "npm run compile && npm run test:compiled",
+    "test:compiled": "node test/core.test.mjs && npm run test:diff-tracker-regressions:compiled && npm run test:extension-workflows:compiled && npm run test:package-contributions:compiled && npm run test:diff-tree-model:compiled && npm run test:inline-review-model:compiled && npm run test:line-breaks:compiled && npm run test:checkpoint-store:compiled && npm run test:webview-anchors:compiled && npm run test:similarity-pairing:compiled && npm run test:vscode-excludes:compiled && npm run test:workspace-overlap:compiled && npm run test:review-exclusion:compiled && npm run test:pending-cli:compiled && npm run test:activity-history:compiled && npm run test:comments:compiled",
+    "test:diff-tracker-regressions": "npm run compile && npm run test:diff-tracker-regressions:compiled",
+    "test:diff-tracker-regressions:compiled": "node test/diff-tracker-regressions.mjs",
+    "test:core:observation": "npm run compile && node test/diff-tracker-regressions.mjs --contract=observation",
+    "test:core:baseline": "npm run compile && node test/diff-tracker-regressions.mjs --contract=baseline",
+    "test:core:persistence": "npm run compile && node test/diff-tracker-regressions.mjs --contract=persistence",
+    "test:core:scope": "npm run compile && node test/diff-tracker-regressions.mjs --contract=scope",
+    "test:core:safety": "npm run compile && node test/diff-tracker-regressions.mjs --contract=safety",
+    "test:core:review": "npm run compile && node test/diff-tracker-regressions.mjs --contract=review",
+    "test:extension-workflows": "npm run compile && npm run test:extension-workflows:compiled",
+    "test:extension-workflows:compiled": "node test/extension-workflow-regressions.mjs",
+    "test:package-contributions": "npm run compile && npm run test:package-contributions:compiled",
+    "test:package-contributions:compiled": "node test/package-contributions.test.mjs",
+    "test:diff-tree-model": "npm run compile && npm run test:diff-tree-model:compiled",
+    "test:diff-tree-model:compiled": "node test/diff-tree-model.mjs",
+    "test:inline-review-model": "npm run compile && npm run test:inline-review-model:compiled",
+    "test:inline-review-model:compiled": "node test/inline-review-model.test.mjs",
+    "test:line-breaks:compiled": "node test/line-breaks.test.mjs",
+    "test:workspace-overlap:compiled": "node test/workspace-overlap.test.mjs",
+    "test:review-exclusion:compiled": "node test/review-exclusion.test.mjs",
+    "test:pending-cli:compiled": "node test/pending-cli.test.mjs",
+    "test:activity-history:compiled": "node test/activity-history.test.mjs",
+    "test:comments:compiled": "node test/comments.test.mjs",
+    "test:checkpoint-store": "npm run compile && npm run test:checkpoint-store:compiled",
+    "test:checkpoint-store:compiled": "node test/checkpoint-store.test.mjs",
+    "test:webview-anchors": "npm run compile && npm run test:webview-anchors:compiled",
+    "test:webview-anchors:compiled": "node test/webview-annotation-mapping.mjs",
+    "test:similarity-pairing": "npm run compile && npm run test:similarity-pairing:compiled",
+    "test:similarity-pairing:compiled": "node test/similarity-pairing.mjs",
+    "test:vscode-excludes": "npm run compile && npm run test:vscode-excludes:compiled",
+    "test:vscode-excludes:compiled": "node test/vscode-exclude-matcher.mjs",
+    "test:migration": "npm run compile && node test/storage-migration.test.mjs",
+    "test:integration": "npm run compile && vscode-test --label integration",
+    "test:review-latency": "npm run compile && vscode-test --label latency",
+    "test:ui": "extest setup-and-run --config extester.config.json",
+    "capture:docs": "extest setup-and-run --config extester.docs.config.json",
+    "capture:docs:promote": "node scripts/promote-doc-screenshots.mjs",
+    "capture:docs:verify": "node scripts/verify-doc-images.mjs",
+    "capture:docs:update": "npm run capture:docs && npm run capture:docs:promote && npm run capture:docs:verify",
+    "capture:proposed": "node scripts/capture-proposed-docs.mjs",
+    "capture:proposed:promote": "node scripts/promote-proposed-screenshot.mjs",
+    "capture:proposed:update": "npm run capture:proposed && npm run capture:proposed:promote",
+    "test:rescan-performance": "npm run compile && node test/diff-tracker-regressions.mjs --rescan-benchmark",
+    "test:persist-performance": "npm run compile && node test/diff-tracker-regressions.mjs --persist-benchmark",
+    "test:all": "npm test && npm run test:integration",
+    "lint": "eslint src --ext ts",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@pierre/diffs": "^1.0.10",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.x",
+    "@types/vscode": "^1.145.0",
+    "@typescript-eslint/eslint-plugin": "^6.x",
+    "@typescript-eslint/parser": "^6.x",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^2.22.0",
+    "esbuild": "^0.27.2",
+    "eslint": "^8.x",
+    "mocha": "^11.8.0",
+    "pngjs": "^7.0.0",
+    "typescript": "^5.2.0",
+    "vscode-extension-tester": "^8.24.0"
+  },
+  "dependencies": {
+    "diff": "^8.0.3",
+    "ignore": "^5.3.2"
+  }
+}

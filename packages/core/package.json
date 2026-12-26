@@ -1,0 +1,11 @@
+{
+  "name": "@second-glance/core",
+  "version": "0.21.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": { "build": "tsc -b" },
+  "dependencies": { "diff": "^8.0.3", "ignore": "^5.3.2" },
+  "devDependencies": { "@types/node": "^20.x", "typescript": "^5.2.0" }
+}

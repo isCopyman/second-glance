@@ -1,0 +1,13 @@
+node_modules
+out
+*.vsix
+.vscode-test
+.vscode-test-ui
+.vscode-test-vsix
+.DS_Store
+dummy_test
+webview/*.js
+
+# Agent worktrees
+.claude/worktrees/
+packages/core/dist/

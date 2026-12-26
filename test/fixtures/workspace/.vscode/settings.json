@@ -1,0 +1,10 @@
+{
+    "workbench.colorTheme": "Light Modern",
+    "secondGlance.confirmReversions": false,
+    "secondGlance.confirmFileAccepts": false,
+    "secondGlance.useGitIgnoreExcludes": false,
+    "secondGlance.useBuiltInExcludes": false,
+    "secondGlance.useVSCodeFilesExcludes": false,
+    "secondGlance.showFolders": false,
+    "secondGlance.sortOrder": "time"
+}

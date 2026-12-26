@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/vscode-extension-tester/resources/extester.schema.json",
+  "setup": {
+    "vscodeVersion": "max",
+    "type": "stable",
+    "storage": ".vscode-test-ui/resources",
+    "extensionsDir": ".vscode-test-ui/extensions",
+    "packageOptions": {
+      "allowMissingRepository": true,
+      "skipLicense": true,
+      "rewriteRelativeLinks": false
+    }
+  },
+  "run": {
+    "testFiles": ["test/proposed-docs-capture/**/*.capture.js"],
+    "vscodeVersion": "max",
+    "type": "stable",
+    "storage": ".vscode-test-ui/resources",
+    "extensionsDir": ".vscode-test-ui/extensions",
+    "settings": "test/proposed-docs-capture/settings.json",
+    "mochaConfig": "test/ui/.mocharc.json",
+    "cleanup": true,
+    "logLevel": "Warning",
+    "resources": ["fixtures/docs-workspace"]
+  }
+}

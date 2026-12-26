@@ -1,0 +1,22 @@
+{
+  "secondGlance.uiLanguage": "en",
+  "secondGlance.confirmReversions": false,
+  "secondGlance.confirmFileAccepts": false,
+  "secondGlance.confirmFolderAccepts": false,
+  "secondGlance.confirmBaselineResets": false,
+  "secondGlance.defaultOpenMode": "auto",
+  "secondGlance.showFolders": false,
+  "secondGlance.showFullFilePaths": false,
+  "extensions.ignoreRecommendations": true,
+  "git.openRepositoryInParentFolders": "never",
+  "security.workspace.trust.enabled": false,
+  "telemetry.telemetryLevel": "off",
+  "update.mode": "none",
+  "window.zoomLevel": 1,
+  "editor.fontSize": 16,
+  "workbench.colorTheme": "Default Light Modern",
+  "workbench.startupEditor": "none",
+  "secondGlance.watchExclude": [
+    ".vscode/"
+  ]
+}

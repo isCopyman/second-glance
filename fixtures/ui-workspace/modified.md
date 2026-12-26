@@ -1,0 +1,3 @@
+# Modified fixture
+
+Baseline content.
