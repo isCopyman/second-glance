@@ -41,19 +41,23 @@ Git 记着你提交到哪儿，Second Glance 记着你看到哪儿。
 
 默认的 Git 式会打开 VS Code 自带的对比编辑器。「审阅」标签里按行列出改动前后的内容，可以直接编辑新版。
 
+打开 `secondGlance.gitDiffCodeLens` 和 `diffEditor.codeLens`，就能像图中这样在改动上方点「保留」。
+
+![保留会话时长的改动后，审阅标签跳到下一处判空逻辑。](docs/images/git-style.webp)
+
 ### Cursor 式 · 在原文件里逐块审
 
 AI 一次改了很多地方，想边看边改，就用 Cursor 式。红色旧文显示在新文上方。浮动工具条能跳到上一处或下一处，也能直接保留或拒绝当前改动。
 
 红色旧文和浮动工具条需要[一次性授权](docs/proposed-inline-review.md)。暂时不授权，也能用每块上方的文字按钮审阅。
 
-![在 rateLimit.ts 里，红色旧代码在上，绿色新代码在下。每分钟的登录次数上限从 10 改为 5。](docs/images/inline.png)
+![在 rateLimit.ts 的浮动工具条上点「拒绝」，每分钟的登录次数上限从 5 恢复到 10。](docs/images/cursor-style.webp)
 
 ### Word 式 · 顺着原句读
 
 写 Markdown 或 LaTeX 时，一段话常常只有一行。Word 式把删掉的词划掉，新词放在旁边。比如这份设计说明把清理频率从每分钟改成了每小时。
 
-![设计说明中，分钟改为小时，遍历改为扫描。](docs/images/word.png)
+![在设计说明里点「保留」，划掉的「分钟」和「遍历」消失，留下「小时」和「扫描」。](docs/images/word-style.webp)
 
 ## 审完第一处以后
 

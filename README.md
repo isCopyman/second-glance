@@ -50,6 +50,10 @@ Run **Second Glance: Select Review Mode** from the Command Palette to switch mod
 The default mode opens VS Code’s built-in diff in a separate **Review** tab.
 Read the old and new lines together and edit the current version right there.
 
+Turn on `secondGlance.gitDiffCodeLens` and `diffEditor.codeLens` to see **Keep** above each change.
+
+![Keeping the new session timeout jumps to the next change, a null check.](docs/images/git-style.webp)
+
 ### Cursor style · Work through a batch of edits
 
 Stay in the file as you check an agent’s changes. The old text appears in red above the new
@@ -58,13 +62,13 @@ text. Use the floating arrows to move between changes or **Keep** and **Reject**
 The red rows and floating controls need [one-time API authorization](docs/proposed-inline-review.md).
 Without it, you can still review changes using text buttons above each block.
 
-![In rateLimit.ts, the old code appears in red above the new code. The login limit drops from ten attempts per minute to five.](docs/images/inline.png)
+![Clicking Reject on the floating toolbar in rateLimit.ts restores the login limit from five to ten attempts per minute.](docs/images/cursor-style.webp)
 
 ### Word style · Read a paragraph in context
 
 In Markdown or LaTeX, you can read deleted words alongside their replacements. In this design note, the cleanup job went from running every minute to running every hour.
 
-![The design note shows two word changes in a single paragraph, including the new cleanup interval.](docs/images/word.png)
+![Keeping the two edits in the design note removes the crossed-out words and leaves the new hourly cleanup interval in place.](docs/images/word-style.webp)
 
 ## After your first review
 

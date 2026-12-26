@@ -1,5 +1,5 @@
 // Windows, Node 22, installed Code + Chinese pack. npm ci && npm run compile
-// node scripts/capture-post.cjs <output directory> <Code.exe> [--stills]
+// node scripts/capture-post.cjs <output directory> <Code.exe> [--stills | --modes]
 // Run scripts/encode-demo.cjs on the numbered frames to generate WebP and GIF.
 // One isolated Extension Test Host. No settings or installations in the normal profile.
 const fs = require('node:fs');
@@ -81,7 +81,15 @@ async function launch() {
             'secondGlance.sortOrder': 'name',
             'secondGlance.reviewMode': 'gitDiff',
             'telemetry.telemetryLevel': 'off',
-            'update.mode': 'none'
+            'update.mode': 'none',
+            ...(process.argv.includes('--modes') && {
+                'editor.fontSize': 20,
+                'editor.lineHeight': 32,
+                'editor.codeLensFontSize': 18,
+                'diffEditor.codeLens': true,
+                'secondGlance.gitDiffCodeLens': true,
+                '[markdown]': { 'editor.wordWrap': 'bounded', 'editor.wordWrapColumn': 68 }
+            })
         })
     );
     process.env.GIT_CONFIG_GLOBAL = path.join(run, 'gitconfig');
@@ -100,6 +108,7 @@ async function launch() {
             POST_OUT: output,
             POST_ROOT: root,
             POST_STILLS: process.argv.includes('--stills') ? '1' : '0',
+            POST_MODES: process.argv.includes('--modes') ? '1' : '0',
             SECOND_GLANCE_SCOPE: path.join(run, 'scope'),
             SECOND_GLANCE_COMMENTS: path.join(run, 'comments')
         },
@@ -223,6 +232,76 @@ async function stills(v, root, api, photo) {
     await capture('word', 422);
 }
 
+async function modes(v, root, api, photo) {
+    const cmd = v.commands.executeCommand;
+    await photo.size(1008, 594);
+    await cmd('workbench.action.closeSidebar');
+    const { x, y, width, height } = await photo.bounds('.part.editor');
+    const clip = { x, y, width, height };
+    const file = (name) => path.join(root, name);
+    const read = (name) => fs.readFileSync(name, 'utf8').replaceAll('\r\n', '\n');
+    async function open(name, mode) {
+        await cmd('workbench.action.closeAllEditors');
+        await v.workspace.getConfiguration('secondGlance').update('reviewMode', mode, v.ConfigurationTarget.Global);
+        return v.window.showTextDocument(v.Uri.file(name));
+    }
+    async function keepPoint() {
+        const button = await wait(() => photo.read(`
+            [...document.querySelectorAll('.codelens-decoration a')]
+                .find(a => a.offsetWidth && a.innerText.includes('保留'))?.getBoundingClientRect().toJSON()
+        `), 'Keep button');
+        return [Math.round(button.x + 10), Math.round(button.y + button.height / 2)];
+    }
+    async function act(name, done, point) {
+        await sleep(750);
+        await photo.snap(name + '-before', clip);
+        const [cx, cy] = point ?? await keepPoint();
+        await photo.mouse('mouseMoved', cx, cy);
+        // CDP captures omit the system pointer. Mark the actual click in the test window.
+        await photo.read(`(() => {
+            const dot = document.createElement('div');
+            dot.id = 'click-marker';
+            dot.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;left:${cx - 10}px;top:${cy - 10}px;width:16px;height:16px;border:2px solid #ffcc5e;border-radius:50%;background:#ffc55538';
+            document.body.appendChild(dot);
+        })()`);
+        await photo.snap(name + '-press', clip);
+        await photo.click(cx, cy);
+        await photo.read("document.getElementById('click-marker').remove()");
+        await photo.mouse('mouseMoved', 650, 12);
+        await wait(done, name + ' decision');
+        await sleep(650);
+        await photo.snap(name + '-after', clip);
+    }
+
+    const session = file('src/session.ts');
+    const original = read(path.join(project, 'fixtures/session-api/src/session.ts'));
+    const changed = original.replace('1800', '3600').replace('!session || ', '!session) return null;\n  if (');
+    write(session, changed);
+    await wait(async () => {
+        await api.getTrackedChangesAfterFlush();
+        return api.getChangeBlocks(session).length === 2;
+    }, 'two session changes');
+    await cmd('secondGlance.openDiffDefault', session);
+    await act('git-style', () => api.getChangeBlocks(session).length === 1);
+    assert.equal(read(session), changed);
+
+    const limit = file('src/rateLimit.ts');
+    const editor = await open(limit, 'blocks');
+    editor.selection = new v.Selection(2, 15, 2, 15);
+    await wait(() => api.getInlineReviewStatus().activeInsets > 0, 'inline original text');
+    // The floating Reject button sits inside the inset, below three lines of old code.
+    await act('cursor-style', () => !api.getChangeBlocks(limit).length, [x + width - 118, y + 208]);
+    assert.equal(read(limit), read(path.join(project, 'fixtures/session-api/src/rateLimit.ts')));
+
+    const design = file('design.md');
+    const revised = read(design).replace('每分钟', '每小时').replace('遍历会话表', '扫描会话表');
+    write(design, revised);
+    await wait(async () => (await api.getTrackedChangesAfterFlush()).some(d => d.fileName === 'design.md'), 'design changes');
+    await open(design, 'trackChanges');
+    await act('word-style', () => !api.getChangeBlocks(design).length);
+    assert.equal(read(design), revised);
+}
+
 exports.run = async () => {
     const v = require('vscode'),
         cmd = v.commands.executeCommand;
@@ -238,10 +317,11 @@ exports.run = async () => {
             .sort();
 
     const photo = await camera(cmd);
-    if (process.env.POST_STILLS === '1') {
+    if (process.env.POST_STILLS === '1' || process.env.POST_MODES === '1') {
         await import(require('node:url').pathToFileURL(path.join(root, 'update.mjs')).href);
         await wait(async () => (await pending()).length === 4, 'four edits');
-        await stills(v, root, api, photo);
+        if (process.env.POST_MODES === '1') await modes(v, root, api, photo);
+        else await stills(v, root, api, photo);
         photo.close();
         return;
     }
