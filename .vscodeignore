@@ -1,4 +1,7 @@
 .vscode/**
+.github/**
+*.vsix
+*.vsix.sha256
 .vscode-test/**
 .vscode-test.*
 .vscode-test-ui/**

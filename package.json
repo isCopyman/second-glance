@@ -4,6 +4,7 @@
   "description": "%extension.description%",
   "version": "0.23.0",
   "publisher": "highbro",
+  "license": "MIT",
   "author": "virtushda (fork from TinyTigerPan (Fork from Wizyoung))",
   "icon": "resources/marketplace-icon.png",
   "repository": {
