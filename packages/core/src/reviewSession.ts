@@ -434,13 +434,14 @@ export abstract class ReviewSession {
         };
     }
 
-    public async revertFile(filePath: string): Promise<boolean> {
+    public async revertFile(filePath: string, expected?: FileDiff): Promise<boolean> {
         filePath = this.resolveFilePath(filePath);
-        return this.runFileMutation(filePath, () => this.revertFileNow(filePath));
+        return this.runFileMutation(filePath, () => this.revertFileNow(filePath, expected));
     }
 
-    private async revertFileNow(filePath: string): Promise<boolean> {
+    private async revertFileNow(filePath: string, expected?: FileDiff): Promise<boolean> {
         await this.flushPendingChangesForFile(filePath, true);
+        if (expected && this.trackedChanges.get(filePath) !== expected) return false;
         if (this.getDirtyOutOfSyncFiles([filePath]).length > 0) {
             return false;
         }
@@ -676,13 +677,14 @@ export abstract class ReviewSession {
     /**
      * Revert a specific change block to its original content
      */
-    public async revertBlock(filePath: string, blockRef: string | number): Promise<boolean> {
+    public async revertBlock(filePath: string, blockRef: string | number, expected?: FileDiff): Promise<boolean> {
         filePath = this.resolveFilePath(filePath);
-        return this.runFileMutation(filePath, () => this.revertBlockNow(filePath, blockRef));
+        return this.runFileMutation(filePath, () => this.revertBlockNow(filePath, blockRef, expected));
     }
 
-    private async revertBlockNow(filePath: string, blockRef: string | number): Promise<boolean> {
+    private async revertBlockNow(filePath: string, blockRef: string | number, expected?: FileDiff): Promise<boolean> {
         await this.flushPendingChangesForFile(filePath, true);
+        if (expected && this.trackedChanges.get(filePath) !== expected) return false;
         if (this.getDirtyOutOfSyncFiles([filePath]).length > 0) {
             return false;
         }
@@ -748,13 +750,14 @@ export abstract class ReviewSession {
      * Keep a specific change block (accept the changes)
      * Updates the snapshot so this block's changes become the new baseline
      */
-    public async keepBlock(filePath: string, blockRef: string | number): Promise<boolean> {
+    public async keepBlock(filePath: string, blockRef: string | number, expected?: FileDiff): Promise<boolean> {
         filePath = this.resolveFilePath(filePath);
-        return this.runFileMutation(filePath, () => this.keepBlockNow(filePath, blockRef));
+        return this.runFileMutation(filePath, () => this.keepBlockNow(filePath, blockRef, expected));
     }
 
-    protected async keepBlockNow(filePath: string, blockRef: string | number): Promise<boolean> {
+    protected async keepBlockNow(filePath: string, blockRef: string | number, expected?: FileDiff): Promise<boolean> {
         await this.flushPendingChangesForFile(filePath, true);
+        if (expected && this.trackedChanges.get(filePath) !== expected) return false;
 
         if (this.filesWithUnknownBaseline.has(filePath)) {
             return false;
@@ -795,13 +798,14 @@ export abstract class ReviewSession {
      * Keep all changes in a file (accept all changes)
      * Updates the snapshot to match current document content
      */
-    public async keepAllChangesInFile(filePath: string): Promise<boolean> {
+    public async keepAllChangesInFile(filePath: string, expected?: FileDiff): Promise<boolean> {
         filePath = this.resolveFilePath(filePath);
-        return this.runFileMutation(filePath, () => this.keepAllChangesInFileNow(filePath));
+        return this.runFileMutation(filePath, () => this.keepAllChangesInFileNow(filePath, expected));
     }
 
-    private async keepAllChangesInFileNow(filePath: string): Promise<boolean> {
+    private async keepAllChangesInFileNow(filePath: string, expected?: FileDiff): Promise<boolean> {
         await this.flushPendingChangesForFile(filePath, true);
+        if (expected && this.trackedChanges.get(filePath) !== expected) return false;
 
         const tracked = this.trackedChanges.get(filePath);
         if (!tracked) {

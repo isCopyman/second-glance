@@ -58,6 +58,30 @@ assert.equal(rejection.getOriginalContent(file), original);
 assert.deepEqual(rejection.getTrackedChanges(), []);
 console.log('PASS standalone review applies Keep and Reject and publishes changed paths');
 
+for (const action of ['keepBlock', 'revertBlock', 'keepAllChangesInFile', 'revertFile']) {
+    const session = new MemoryReview();
+    const shown = session.getTrackedChange(file);
+    session.flushPendingChangesForFile = () => session.updateTrackedDiff(file, current.replace('new', 'later'));
+    const args = action.endsWith('Block') ? [file, block.blockId, shown] : [file, shown];
+    assert.equal(await session[action](...args), false, action);
+    assert.equal(session.getOriginalContent(file), original);
+    assert.equal(session.getLastReviewDecision(), undefined);
+}
+console.log('PASS overview decisions refuse a different revision at the same lines after flush');
+
+const { blockRows, PAGE_ROWS, successor } = require('../out/overviewModel.js');
+const long = 'A day by the river. '.repeat(250);
+const modified = { type: 'modified', lineNumber: 9, oldText: long + 'west', newText: long + 'east' };
+const rows = blockRows({ changes: Array(20000).fill(modified) }, 0, core.diffInline);
+assert.equal(rows.length, PAGE_ROWS);
+assert.deepEqual(rows[0].parts.map(p => p.value), [long, 'west', 'east']);
+assert.ok(rows[0].parts[1].removed && rows[0].parts[2].added);
+const order = ['notes.tex', 'code.ts', 'draft.md'];
+assert.deepEqual(successor(order, order, order[0], 1, 2), { path: order[0], index: 1 });
+assert.deepEqual(successor(order, order, order[0], 1, 1), { path: order[1], index: 0 });
+assert.deepEqual(successor(order, order.slice(0,2), order[2], 0, 0), { path: order[0], index: 0 });
+console.log('PASS overview pages long files, highlights prose inline and crosses files without regrouping');
+
 assert.equal(core.isLikelyBinary(Buffer.from('hello')), false);
 assert.equal(core.isLikelyBinary(Uint8Array.of(0)), true);
 assert.equal(core.readStoredBaseline, require('../out/pendingStore.js').readStoredBaseline);

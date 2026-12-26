@@ -202,6 +202,19 @@ describe('Second Glance Extension Host', () => {
         assert.equal(await readText(fileUri), editedContent);
     });
 
+    it('reopens the same overview tab and leaves Pending untouched', async () => {
+        await writeText(fileUri, keptContent);
+        await waitForTrackedFile(api, fileUri.fsPath, keptContent);
+        const open = () => vscode.commands.executeCommand('secondGlance.openOverview');
+        await open();
+        await waitFor(() => vscode.window.tabGroups.activeTabGroup.activeTab?.input instanceof vscode.TabInputWebview,
+            'the overview to become active');
+        const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+        await open();
+        assert.equal(vscode.window.tabGroups.activeTabGroup.activeTab, tab);
+        assert.equal(api.getChangeBlocks(fileUri.fsPath).length, 1);
+    });
+
     it('creates and removes real proposed inline review surfaces', async () => {
         const config = vscode.workspace.getConfiguration('secondGlance');
         await config.update('reviewMode', 'blocks', vscode.ConfigurationTarget.Global);

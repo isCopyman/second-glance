@@ -960,6 +960,34 @@ await runCase('Pending panel exposes latest-first files with separately renderab
     assert.deepEqual(provider.buildState().files.map(item => item.fileName), ['alpha.md', 'zeta.ts']);
 });
 
+await runCase('overview reuses its tab and pages only requested changes in sidebar order', async () => {
+    const sidebar = webviewProviders.get('secondGlance.changesView');
+    const replies = [];
+    let receive, close, reveals = 0;
+    mockVscode.ViewColumn = { Active: -1 };
+    mockVscode.window.createWebviewPanel = () => ({
+        webview: { asWebviewUri: uri => uri, onDidReceiveMessage(fn) { receive = fn; },
+            postMessage: data => replies.push(data) },
+        onDidDispose(fn) { close = fn; }, onDidChangeViewState() {}, reveal() { reveals++; }
+    });
+    await sidebar.handleMessage({ command: 'overview' });
+    await mockVscode.commands.executeCommand('secondGlance.openOverview');
+    assert.equal(reveals, 1);
+    await receive({ type: 'ready' });
+    const { files } = replies.pop();
+    assert.deepEqual(files.map(f => f.label), sidebar.buildState().files.map(f => f.relativePath));
+    assert.ok(files.every(f => !('changes' in f) && !('currentContent' in f)));
+    const { path: file, revision } = files[0];
+    await receive({ type: 'layout', path: file, revision });
+    assert.equal(replies.pop().sizes.length, 2);
+    await receive({ type: 'page', path: file, revision, index: 0, start: 0 });
+    assert.ok(replies.pop().rows[0].parts.some(p => p.added));
+    await receive({ type: 'act', path: file, revision: -1, index: 0, action: 'keep' });
+    assert.equal(replies.pop().result, 'failed');
+    close();
+    delete mockVscode.window.createWebviewPanel;
+});
+
 await runCase('opening Pending starts at the first block and decisions advance within that file', async () => {
     const tracker = registeredCodeLensProvider.diffTracker;
     const filePath = path.join(workspaceRoot, 'flow.md');

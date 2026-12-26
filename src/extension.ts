@@ -19,6 +19,7 @@ import { DiffTrackerApiImpl } from './apiImpl';
 import { BatchMutationResult, DiffTracker, TrackChangesEvent } from './diffTracker';
 import { DecorationManager } from './decorationManager';
 import { PendingReviewPanel } from './pendingReviewPanel';
+import { OverviewPanel } from './overviewPanel';
 import { DiffHoverProvider } from './hoverProvider';
 import { StatusBarManager } from './statusBarManager';
 import { OriginalContentProvider } from './originalContentProvider';
@@ -419,7 +420,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<DiffTr
     // TreeItems cannot render. Keep the review model in the extension host and use a
     // theme-aware WebviewView only for this presentation layer.
     pendingReviewPanel = new PendingReviewPanel(context.extensionUri, diffTracker);
+    const overview = new OverviewPanel(context.extensionUri, diffTracker, pendingReviewPanel,
+        (file, keep) => keep ? confirmFileKeep(file)
+            : confirmWholeFileReversion(uiTextFormat('rejectFileConfirm', { path: file }), uiText('reject')));
     context.subscriptions.push(
+        overview,
+        vscode.commands.registerCommand('secondGlance.openOverview', () => overview.open()),
         pendingReviewPanel,
         vscode.window.registerWebviewViewProvider('secondGlance.changesView', pendingReviewPanel, {
             webviewOptions: { retainContextWhenHidden: true }
@@ -466,6 +472,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<DiffTr
 
     const refreshChangesTree = () => {
         pendingReviewPanel.refresh();
+        overview.refresh();
         const changes = diffTracker.getTrackedChanges();
         const count = changes.length;
         void vscode.commands.executeCommand('setContext', 'secondGlance.hasPending', count > 0);

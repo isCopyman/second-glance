@@ -52,8 +52,9 @@ Approximate Timeline evidence must remain read-only and must never become restor
   revisit known baseline members, but it must not crawl the workspace to invent members.
 - Agent/session/turn information is optional metadata. Missing attribution must not make
   Pending, Keep, or Reject unavailable.
-- `Ctrl+Z`, `Ctrl+Y`, and `Ctrl+Shift+Z` always belong to VS Code editor text history.
-  The extension must not bind or intercept them for review decisions.
+- In text editors, `Ctrl+Z`, `Ctrl+Y`, and `Ctrl+Shift+Z` always belong to VS Code text history.
+  Only the focused All Pending Changes webview handles `Ctrl+Z` locally to undo the last
+  review decision. Never contribute a global or editor shortcut for it.
 
 ## Integration policy
 

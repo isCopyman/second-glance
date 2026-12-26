@@ -13,15 +13,44 @@ async function entries(directory: string): Promise<string[] | undefined> {
     }
 }
 
+// New stages identify the copying process. Version 0.21 used just mkdtemp's six
+// characters, so only reclaim those when their contents match the old store.
+async function cleanStages(target: string, sources: string[]): Promise<void> {
+    const parent = path.dirname(target);
+    const prefix = path.basename(target) + '.staging-';
+    for (const item of await fs.readdir(parent, { withFileTypes: true })) {
+        if (!item.isDirectory() || !item.name.startsWith(prefix)) continue;
+        const match = /^(?:(\d+)-)?[A-Za-z0-9]{6}$/.exec(item.name.slice(prefix.length));
+        if (!match) continue;
+        const stage = path.join(parent, item.name);
+        if (match[1]) {
+            try { process.kill(Number(match[1]), 0); continue; }
+            catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ESRCH') continue; }
+        } else {
+            const originals = new Set((await Promise.all(sources.map(entries))).flat());
+            if ((await entries(stage))?.some(name => name !== '.migrated' && !originals.has(name))) continue;
+        }
+        await fs.rm(stage, { recursive: true, force: true });
+    }
+}
+
+async function migrateDirectory(target: string, sources: string[]): Promise<boolean> {
+    const migrated = await publishDirectory(target, sources);
+    if (migrated || (await entries(target))?.includes('.migrated')) {
+        await cleanStages(target, sources).catch(error => console.warn('Could not clean migration remnants', error));
+    }
+    return migrated;
+}
+
 // Publish only a complete directory. After an interrupted copy the original is still
 // authoritative, and a subsequent activation starts a fresh copy beside the destination.
-async function migrateDirectory(target: string, sources: string[]): Promise<boolean> {
+async function publishDirectory(target: string, sources: string[]): Promise<boolean> {
     const current = await entries(target);
     if (current?.length) return false;
     for (const source of sources) {
         if (!(await entries(source))?.length) continue;
         await fs.mkdir(path.dirname(target), { recursive: true });
-        const stage = await fs.mkdtemp(target + '.staging-');
+        const stage = await fs.mkdtemp(target + '.staging-' + process.pid + '-');
         try {
             await fs.cp(source, stage, { recursive: true });
             // Even if the last comment is later deleted, never import it again.
