@@ -53,6 +53,7 @@ export interface PendingPanelState {
 export interface PendingPanelStrings {
     language: UiLanguage;
     fileCount: string;
+    openOverview: string;
     pendingFileCount: string;
     recordingOn: string;
     recordingOff: string;
@@ -217,7 +218,7 @@ export class PendingReviewPanel implements vscode.WebviewViewProvider, vscode.Di
         });
     }
 
-    private toWorkspaceRelative(filePath: string): string {
+    toWorkspaceRelative(filePath: string): string {
         const workspaceFolder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(filePath));
         if (!workspaceFolder) {
             return path.basename(filePath);
@@ -234,6 +235,9 @@ export class PendingReviewPanel implements vscode.WebviewViewProvider, vscode.Di
 
     private async handleMessage(message: PendingPanelMessage): Promise<void> {
         switch (message.command) {
+            case 'overview':
+                await vscode.commands.executeCommand('secondGlance.openOverview');
+                return;
             case 'nextPendingFile':
                 await vscode.commands.executeCommand('secondGlance.nextPendingFile');
                 return;
@@ -325,6 +329,7 @@ export class PendingReviewPanel implements vscode.WebviewViewProvider, vscode.Di
         return {
             language,
             fileCount: format(fileCount === 1 ? 'fileCountOne' : 'fileCountMany', { count: fileCount }),
+            openOverview: uiText('openOverview', language),
             pendingFileCount: format('pendingFileCount', { count: fileCount }),
             recordingOn: uiText('recordingOn', language),
             recordingOff: uiText('recordingOff', language),

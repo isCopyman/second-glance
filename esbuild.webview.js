@@ -6,6 +6,7 @@ async function build() {
     for (const [entryName, outputName] of [
       ['review-entry.ts', 'review-bundle.js'],
       ['pending-panel-entry.ts', 'pending-panel.js'],
+      ['overview.ts', 'overview.js'],
     ]) {
       await esbuild.build({
         entryPoints: [path.join(__dirname, 'src', 'webview', entryName)],

@@ -25,6 +25,19 @@ and Keep All (✓). Use the `…` menu to rescan, open Settings or switch to the
 The tree always sorts by name. The flat list defaults to the latest changes first.
 Previous and Next Pending File follow that order and wrap at either end.
 
+## Review everything in one tab
+
+Click the file count in Pending or run **Second Glance: Review All Pending Changes**.
+The file list follows the sidebar. Unchanged lines are folded away and replaced words
+are marked in place. Use the arrow beside a file path to open its single-file review.
+Return to the overview tab or click the count again to resume.
+
+With focus in the overview, J or ↓ moves forward and K or ↑ moves back. Enter keeps
+the selected block and Backspace rejects it. Created and deleted files are reviewed
+as whole files. A file with an unknown baseline can only be kept. After a decision,
+review continues in the next block or file, wrapping to any remaining changes.
+Ctrl+Z undoes the latest decision in this tab. No experimental API is required.
+
 For review controls directly inside the editable file, the optional Proposed API mode adds deleted
 old lines, file/hunk counters, navigation, Keep, and Reject. It is off by default and requires an
 explicit VS Code runtime authorization; follow [Experimental Inline Review](proposed-inline-review.md).
@@ -117,7 +130,7 @@ Only the newest review decision has this correction window. A newer Keep/Reject 
 restart, Start/Reset Recording, and batch folder/workspace actions do not retain it. If the file or
 baseline changed afterward, Second Glance refuses the stale correction.
 
-`Ctrl+Z`, `Ctrl+Y`, and `Ctrl+Shift+Z` always remain ordinary editor text undo/redo. Second Glance
+In a text editor, `Ctrl+Z`, `Ctrl+Y`, and `Ctrl+Shift+Z` remain ordinary text undo/redo. Second Glance
 does not bind or intercept them. It only observes the resulting text and recalculates Pending
 against the current baseline. Consequently, an editor undo after Keep can appear as a new reverse
 Pending change; it is not an Undo Keep.

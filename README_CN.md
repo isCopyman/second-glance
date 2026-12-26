@@ -225,6 +225,12 @@ second-glance history --net --since 13:00 --until 15:00   # 一段时间内每�
 
 ## 版本更新摘要
 
+### 0.22.0
+
+- 点侧栏的文件数，或运行「Second Glance: 查看全部待审」，在一个标签里按侧栏顺序连续审阅。只按需加载可见区域附近的改动，长段落在行内标出改词，无需试验接口。
+- 总览内用 J/K 或上下键换块，Enter 保留，Backspace 拒绝，Ctrl+Z 撤销上一次决定。
+- 搬家成功后会清理先前中断留下的临时副本。
+
 ### 0.21.0
 
 - DiffTrackerPlus 改名为 **Second Glance**。请先停用旧扩展，再重新加载各工作区。旧扩展仍启用时，Second Glance 会暂停迁移和跟踪。

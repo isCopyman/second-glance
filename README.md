@@ -271,6 +271,12 @@ folders, the innermost folder containing the path wins.
 
 ## Release Notes
 
+### 0.22.0
+
+- Click the Pending file count or run **Second Glance: Review All Pending Changes**. Review files in sidebar order in one tab, with inline word changes and on-demand rendering. No proposed APIs are required.
+- In that tab use J/K or the arrow keys to move, Enter to keep, Backspace to reject and Ctrl+Z to undo the last decision.
+- A successful migration now cleans up temporary copies left by interrupted upgrades.
+
 ### 0.21.0
 
 - DiffTrackerPlus is now **Second Glance**. Disable the previous extension and reload each workspace. While either previous extension is enabled, Second Glance waits before copying data or tracking changes.

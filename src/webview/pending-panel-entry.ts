@@ -46,6 +46,7 @@ interface PanelState {
 interface PanelStrings {
     language: 'en' | 'zh-CN';
     fileCount: string;
+    openOverview: string;
     pendingFileCount: string;
     recordingOn: string;
     recordingOff: string;
@@ -204,7 +205,8 @@ function renderHeader(state: PanelState): HTMLElement {
     status.setAttribute('aria-label', status.title);
     status.appendChild(element('span', `recording-dot ${state.recordingState}`));
     overview.appendChild(status);
-    overview.appendChild(element('strong', '', state.strings.fileCount));
+    overview.appendChild(actionButton(state.strings.fileCount, 'overview', state.strings.openOverview,
+        () => vscode.postMessage({ command: 'overview' })));
     appendStats(overview, state.totals.added, state.totals.deleted);
 
     const actions = element('div', 'summary-actions');
