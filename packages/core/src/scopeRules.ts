@@ -34,6 +34,11 @@ export interface ScopeRecord {
     since?: string;
 }
 
+/** Git owns these paths, including worktree and submodule pointer files. */
+export function gitMetadata(file: string): boolean {
+    return /(?:^|[\\/])\.git(?:[\\/]|$)/i.test(file);
+}
+
 export class ProjectRules {
     private readonly compiled;
     private readonly whitelist;
@@ -52,6 +57,7 @@ export class ProjectRules {
     }
 
     decide(relative: string): ScopeDecision | undefined {
+        if (gitMetadata(relative)) return { tracked: false, source: 'Git metadata', pattern: '.git' };
         let result: ProjectRule | undefined;
         let inside = false;
         let limit = this.whitelist[0]?.rule;

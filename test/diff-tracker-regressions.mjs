@@ -2047,6 +2047,81 @@ await runCase('baseline initialization refuses an unavailable watcher', async ()
 
 currentContract = 'scope';
 
+await runCase('even explicit tracking cannot review or reject Git metadata', async () => {
+    const tracker = new DiffTracker();
+    const paths = ['.git/HEAD', '.git/refs/heads/main', 'submodule/.git', 'nested/.git/config']
+        .map(file => path.join(workspaceRoot, file));
+    for (const file of paths) await writeText(file, 'first');
+    findFilesHook = async () => paths.map(Uri.file);
+    configurationValues.set('secondGlance.useGitIgnoreExcludes', false);
+    configurationValues.set('secondGlance.useBuiltInExcludes', false);
+    tracker.workspace.projectRules = () => [{ kind: 'track', pattern: '**/*', author: 'bot', time: new Date().toISOString() }];
+    tracker.isRecording = true;
+    tracker.baselineBuilding = true;
+    try {
+        await tracker.initializeWorkspaceSnapshots(tracker.recordingGeneration);
+        for (const file of paths) {
+            await writeText(file, 'second');
+            await tracker.readFileAndUpdate(file, Uri.file(file));
+            assert.equal(await tracker.revertFile(file), false);
+            assert.equal(await fs.readFile(file, 'utf8'), 'second');
+            assert.equal(tracker.getOriginalContent(file), undefined);
+            assert.equal(tracker.testIgnorePath(file).ignored, true);
+        }
+    } finally { await tracker.dispose(); }
+});
+
+await runCase('an offline exclusion retains the last Pending membership and offers a fresh start', async () => {
+    const { changeRules } = require('../out/projectScope.js');
+    process.env.SECOND_GLANCE_SCOPE = path.join(workspaceRoot, '.private');
+    const file = path.join(workspaceRoot, 'notes.md');
+    const reverted = path.join(workspaceRoot, 'clean.md');
+    const storage = Uri.file(path.join(workspaceRoot, '.store'));
+    configurationValues.set('secondGlance.useGitIgnoreExcludes', false);
+    findFilesHook = async () => [file, reverted].map(Uri.file);
+    let tracker = new DiffTracker(storage);
+    try {
+        for (const item of [file, reverted]) await writeText(item, 'first');
+        tracker.isRecording = true;
+        tracker.baselineBuilding = true;
+        await tracker.initializeWorkspaceSnapshots(tracker.recordingGeneration);
+        const flush = async () => {
+            clearTimeout(tracker.persistTimer);
+            tracker.persistTimer = undefined;
+            await tracker.flushPersistState(true);
+        };
+        await flush();
+        await writeText(reverted, 'second');
+        await tracker.readFileAndUpdate(reverted, Uri.file(reverted));
+        await flush();
+        await writeText(reverted, 'first');
+        await tracker.readFileAndUpdate(reverted, Uri.file(reverted));
+        await tracker.dispose();
+        const index = path.join(storage.fsPath, 'session-state.json');
+        assert.deepEqual(JSON.parse(await fs.readFile(index, 'utf8')).pendingPaths, []);
+        tracker = new DiffTracker(storage);
+        assert.ok(await tracker.restorePersistedState());
+        await flush();
+        await writeText(file, 'second');
+        await tracker.readFileAndUpdate(file, Uri.file(file));
+        assert.ok(tracker.getTrackedChange(file));
+        await tracker.dispose();
+        changeRules(workspaceRoot, 'ignore', ['*.md'], 'helper', 'scratch');
+        tracker = new DiffTracker(storage);
+        assert.ok(await tracker.restorePersistedState());
+        assert.equal(tracker.scopeHistory.get(file).pending, true);
+        assert.equal(tracker.scopeHistory.get(file).decision.rule.author, 'helper');
+        assert.equal(tracker.scopeHistory.get(reverted).pending, false);
+        assert.equal(tracker.getTrackedChanges().length, 0);
+        changeRules(workspaceRoot, 'track', ['/notes.md'], 'user');
+        await tracker.reloadIgnoreRules();
+        assert.equal(tracker.getOriginalContent(file), 'second');
+    } finally {
+        await tracker.dispose();
+        delete process.env.SECOND_GLANCE_SCOPE;
+    }
+});
+
 await runCase('project rules retire Pending and rejoin from disk without advancing adjacent files', async () => {
     const { changeRules } = require('../out/projectScope.js');
     const root = workspaceRoot;

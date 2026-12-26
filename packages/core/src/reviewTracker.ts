@@ -1,5 +1,5 @@
 import { PersistentReview } from './persistentReview';
-import { ProjectRules, ScopeSettings, gitPattern, latexLog, explainScope } from './scopeRules';
+import { ProjectRules, ScopeSettings, gitMetadata, gitPattern, latexLog, explainScope } from './scopeRules';
 import { MAX_TRACKABLE_FILE_SIZE_BYTES, isLikelyBinary, ReviewScope } from './pendingStore';
 import { CurrentFileState, FileFingerprint } from './reviewSession';
 import type { SessionFiles } from './sessionFiles';
@@ -581,7 +581,7 @@ export abstract class ReviewTracker extends PersistentReview {
     private getBaselineFindFilesExclude(
         folder: Root
     ): SearchPattern | null | undefined {
-        if (this.project.get(folder.uri.fsPath)?.expands) return null;
+        if (this.project.get(folder.uri.fsPath)?.expands) return this.workspace.pattern(folder, '**/.git/**');
         const useBuiltInExcludes = this.shouldUseBuiltInExcludes();
         const useFilesExcludes = this.shouldUseVSCodeExcludeSource(folder, 'files');
         const filesAnalysis = useFilesExcludes
@@ -869,6 +869,7 @@ export abstract class ReviewTracker extends PersistentReview {
     }
 
     protected isPathIgnored(uri: FileRef, isDirectory = false): boolean {
+        if (gitMetadata(uri.fsPath)) return true;
         const folder = this.workspace.rootFor(uri);
         if (!folder) {
             return true;

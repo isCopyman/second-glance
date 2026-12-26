@@ -1004,12 +1004,17 @@ export abstract class ReviewSession {
     }
 
     private setTrackedChange(filePath: string, diff: FileDiff): void {
+        const added = !this.trackedChanges.has(filePath);
         this.trackedChanges.set(filePath, diff);
+        // An agent can change the scope while VS Code is closed. Persist membership,
+        // without scheduling a new index write for every edit to a pending file.
+        if (added) this.schedulePersistState();
         this.markTrackedChangesDirty();
     }
 
     private deleteTrackedChange(filePath: string): void {
         if (this.trackedChanges.delete(filePath)) {
+            this.schedulePersistState();
             this.markTrackedChangesDirty();
         }
     }
@@ -1036,6 +1041,7 @@ export abstract class ReviewSession {
             return;
         }
         this.trackedChanges.clear();
+        this.schedulePersistState();
         this.markTrackedChangesDirty();
     }
 

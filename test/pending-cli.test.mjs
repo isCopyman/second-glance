@@ -135,6 +135,11 @@ try {
         JSON.stringify({ t, file: at('chapters', 'intro.tex') }) + '\n');
     assert.deepEqual(scope().folders.chapters, { pending: 1, saves: 1 });
     assert.deepEqual(scope().extensions['.tex'], { pending: 1, saves: 1 });
+    scope('track', '**/*');
+    for (const file of ['.git', '.git/HEAD', '.git/refs/heads/main', 'sub/.git', 'sub/.git/config']) {
+        assert.equal(scope('why', file).tracked, false, file);
+    }
+    scope('remove', '**/*');
     fs.writeFileSync(at('.gitignore'), 'notes.md\n');
     assert.equal(scope('why', 'notes.md').source, '.gitignore');
     const policyFile = path.join(storage, 'sample-window', 'highbro.second-glance', 'review-scope.json');
