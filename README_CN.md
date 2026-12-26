@@ -20,6 +20,12 @@ Git 记着你提交到哪儿，Second Glance 记着你看到哪儿。
 
 ## 安装后试一次
 
+把这句话复制给 agent 即可。
+
+> 照着 https://github.com/isCopyman/second-glance/blob/main/docs/install-with-agent.md 帮我装好 Second Glance。
+
+也可以手动安装。
+
 1. 使用 **VS Code 1.145 或更高版本**。在下载目录运行 `code --install-extension second-glance-0.23.0.vsix`，也可以在「扩展 → … → 从 VSIX 安装」里选择这个文件。如果手头是源码，在仓库根目录依次运行 `npm ci` 和 `npm run package` 就能生成安装包。
 2. 打开一个已有文本文件的文件夹。等状态栏短暂显示「基线已就绪」，随后变为「正在监听」。在原文件里改一行并保存。
 3. 点活动栏的 **Second Glance**。等文件出现在「待审变更」中，点列表上方的文件数，打开「全部待审」。点改动旁的「保留」，刚才保存的文字会留在文件中。

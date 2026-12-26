@@ -20,6 +20,12 @@ You still use Git to commit, manage branches, and push. Second Glance leaves tho
 
 ## Install and try it
 
+Copy this sentence into your agent.
+
+> Please install Second Glance for me using https://github.com/isCopyman/second-glance/blob/main/docs/install-with-agent.md
+
+To install manually, follow these steps.
+
 1. Use **VS Code 1.145 or later**. In the download folder, run `code --install-extension second-glance-0.23.0.vsix`
    or select that file under **Extensions → … → Install from VSIX…**. To build a VSIX from source,
    run `npm ci` and then `npm run package` in the repository root.
