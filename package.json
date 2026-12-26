@@ -2,7 +2,7 @@
   "name": "second-glance",
   "displayName": "Second Glance",
   "description": "%extension.description%",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "publisher": "highbro",
   "author": "virtushda (fork from TinyTigerPan (Fork from Wizyoung))",
   "icon": "resources/marketplace-icon.png",
@@ -321,6 +321,11 @@
       }
     },
     "commands": [
+      {
+        "command": "secondGlance.openOverview",
+        "title": "%command.openOverview.title%",
+        "category": "%category.secondGlance%"
+      },
       {
         "command": "secondGlance.toggleRecording",
         "title": "%command.toggleRecording.title%",

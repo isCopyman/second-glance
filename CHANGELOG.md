@@ -4,6 +4,12 @@
 
 ## English
 
+### 0.22.0
+
+- Click the Pending file count or run **Second Glance: Review All Pending Changes**. Review files in sidebar order in one tab, with inline word changes and on-demand rendering. No proposed APIs are required.
+- In that tab use J/K or the arrow keys to move, Enter to keep, Backspace to reject and Ctrl+Z to undo the last decision.
+- A successful migration now cleans up temporary copies left by interrupted upgrades.
+
 ### 0.21.0
 
 - DiffTrackerPlus is now **Second Glance**. Disable the previous extension and reload each workspace. While either previous extension is enabled, Second Glance waits before copying data or tracking changes.
@@ -361,6 +367,12 @@ Requires VS Code 1.145 or later for the stable Timeline API.
 - Clear diffs
 
 ## 中文
+
+### 0.22.0
+
+- 点侧栏的文件数，或运行「Second Glance: 查看全部待审」，在一个标签里按侧栏顺序连续审阅。只按需加载可见区域附近的改动，长段落在行内标出改词，无需试验接口。
+- 总览内用 J/K 或上下键换块，Enter 保留，Backspace 拒绝，Ctrl+Z 撤销上一次决定。
+- 搬家成功后会清理先前中断留下的临时副本。
 
 ### 0.21.0
 

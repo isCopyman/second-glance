@@ -78,6 +78,8 @@ button { font: inherit; }
 }
 
 .action:hover, .action:focus-visible { background: var(--vscode-toolbar-hoverBackground); }
+.action.overview { width: auto; font-weight: 600; color: var(--vscode-textLink-foreground); }
+.action.overview:hover { text-decoration: underline; }
 .action:disabled { color: var(--vscode-disabledForeground); cursor: default; background: transparent; }
 .action.keep:hover, .action.keep:focus-visible { color: var(--pending-added); }
 .action.reject:hover, .action.reject:focus-visible { color: var(--pending-deleted); }

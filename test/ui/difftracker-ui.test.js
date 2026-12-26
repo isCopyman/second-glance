@@ -82,6 +82,31 @@ describe('Second Glance workbench Pending UI', function () {
     await rm(workspaceSettingsPath, { force: true });
   });
 
+  it('activates the focused overview Reject button on Enter instead of keeping the block', async () => {
+    await writeFile(modifiedPath, modifiedCurrent, 'utf8');
+    await waitForPendingFile('modified.md');
+    await clickPendingButton('.summary .overview');
+    const driver = VSBrowser.instance.driver;
+    try {
+      const reject = await driver.wait(async () => {
+        await driver.switchTo().defaultContent();
+        for (const frame of await driver.findElements(By.css('iframe.webview'))) {
+          await driver.switchTo().frame(frame);
+          const [content] = await driver.findElements(By.id('active-frame'));
+          if (content) await driver.switchTo().frame(content);
+          const [button] = await driver.findElements(By.css('.current .bar .reject'));
+          if (button) return button;
+          await driver.switchTo().defaultContent();
+        }
+      }, 10000, 'overview Reject button');
+      await reject.sendKeys(Key.ENTER);
+    } finally {
+      await driver.switchTo().defaultContent();
+    }
+    await waitForPendingFileAbsent('modified.md');
+    assert.equal(await readFile(modifiedPath, 'utf8'), modifiedBaseline);
+  });
+
   it('keeps only file actions in the editor title and retains Webview access', async () => {
     await writeWorkspaceSettings({ 'secondGlance.defaultOpenMode': 'original' });
     await writeFile(modifiedPath, modifiedCurrent, 'utf8');

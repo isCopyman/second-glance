@@ -95,6 +95,7 @@
   "command.openOriginalFile.title": "Open File",
   "command.openDiffDefault.title": "Open with Second Glance",
   "command.previousPendingFile.title": "Previous Pending File",
+  "command.openOverview.title": "Review All Pending Changes",
   "command.nextPendingFile.title": "Next Pending File",
   "command.revertAllBlocksInFile.title": "Reject All Changes in File",
   "command.keepAllBlocksInFile.title": "Keep All Changes in File",

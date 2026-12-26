@@ -95,6 +95,7 @@
   "command.openOriginalFile.title": "打开文件",
   "command.openDiffDefault.title": "使用 Second Glance 打开",
   "command.previousPendingFile.title": "上一个待审文件",
+  "command.openOverview.title": "查看全部待审",
   "command.nextPendingFile.title": "下一个待审文件",
   "command.revertAllBlocksInFile.title": "拒绝文件中的全部变更",
   "command.keepAllBlocksInFile.title": "保留文件中的全部变更",
