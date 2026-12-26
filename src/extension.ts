@@ -44,7 +44,8 @@ import { registerCheckpointFeature } from './checkpoints/checkpointFeature';
 import { registerCommentFeature } from './commentFeature';
 import { LEGACY_IDS, migrateComments, migrateLegacyStorage } from './storageMigration';
 import { OVERLAP_HEARTBEAT_MS, TrackedRootsRegistry } from './workspaceOverlap';
-import { appendGitignoreRule, exclusionRuleFor } from './reviewExclusion';
+import { changeRules } from './projectScope';
+import { exclusionRuleFor } from './reviewExclusion';
 import { installCliLaunchers } from './cliLauncher';
 import { renderBlockForClipboard } from './pendingReport';
 
@@ -1504,13 +1505,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<DiffTr
         })
     );
 
-    // Stops reviewing one file or folder: in this workspace's settings only, or also in the
-    // folder's .gitignore so Git leaves it alone too. `destination` skips the question.
     context.subscriptions.push(
-        vscode.commands.registerCommand('secondGlance.excludeFromReview', async (
-            resource?: vscode.Uri,
-            destination?: 'settings' | 'gitignore'
-        ) => {
+        vscode.commands.registerCommand('secondGlance.excludeFromReview', async (resource?: vscode.Uri) => {
             const target = resource instanceof vscode.Uri ? resource : vscode.window.activeTextEditor?.document.uri;
             const folder = target?.scheme === 'file' ? vscode.workspace.getWorkspaceFolder(target) : undefined;
             if (!target || !folder) {
@@ -1526,39 +1522,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<DiffTr
                 void vscode.window.showInformationMessage(uiText('excludeOutsideWorkspace'));
                 return false;
             }
-            const chosen = destination ?? (await vscode.window.showQuickPick([
-                { label: uiText('excludeInSettings'), detail: uiText('excludeInSettingsHelp'), destination: 'settings' as const },
-                { label: uiText('excludeInGitignore'), detail: uiText('excludeInGitignoreHelp'), destination: 'gitignore' as const }
-            ], { placeHolder: uiTextFormat('excludeFromReviewPrompt', { rule }) }))?.destination;
-            if (!chosen) {
-                return false;
-            }
-
-            const config = settings();
-            if (chosen === 'gitignore') {
-                const gitignore = vscode.Uri.joinPath(folder.uri, '.gitignore');
-                const text = await vscode.workspace.fs.readFile(gitignore).then(
-                    content => new TextDecoder('utf-8').decode(content),
-                    () => ''
-                );
-                await vscode.workspace.fs.writeFile(gitignore, new TextEncoder().encode(appendGitignoreRule(text, rule)));
-            }
-            // With .gitignore rules switched off, the settings rule is what actually excludes it.
-            if (chosen === 'settings' || !config.get<boolean>('useGitIgnoreExcludes', true)) {
-                const rules = config.get<string[]>('watchExclude', []);
-                if (!rules.includes(rule)) {
-                    await config.update('watchExclude', [...rules, rule], vscode.ConfigurationTarget.Workspace);
-                }
-            }
+            changeRules(folder.uri.fsPath, 'ignore', [rule], 'user');
             await diffTracker.reloadIgnoreRules();
             refreshChangesTree();
-
-            const reset = uiText('resetReviewBaselineAction');
-            void vscode.window.showInformationMessage(uiTextFormat('excludedFromReview', { rule }), reset).then(choice => {
-                if (choice === reset) {
-                    void vscode.commands.executeCommand('secondGlance.clearDiffs');
-                }
-            });
             return true;
         })
     );

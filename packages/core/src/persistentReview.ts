@@ -5,12 +5,16 @@ import { getFileIdentityKey } from './fileIdentity';
 import { BaselineObjectStore, SnapshotHashes } from './baselineObjectStore';
 import { REVIEW_SCOPE_FILE, ReviewScope, verifiedSession, isStringList } from './pendingStore';
 import type { SessionFiles } from './sessionFiles';
+import type { ScopeRecord, ProjectRule } from './scopeRules';
 
 export type StorageNotice = 'primaryBaselineRecovered' | 'interruptedBaselineRecovered' |
     'baselineCorruptNoRecovery' | 'baselineSnapshotsUnreadable';
 
 
 interface PersistedTrackerState {
+    scopeHistory?: ScopeRecord[];
+    projectRules?: Record<string, ProjectRule[]>;
+    pendingPaths?: string[];
     version: 5;
     isRecording: boolean;
     fileSnapshots: Array<[string, string]>;
@@ -31,6 +35,8 @@ interface PersistedTrackerIndex {
 }
 
 export abstract class PersistentReview extends ReviewSession {
+    public readonly scopeHistory = new Map<string, ScopeRecord>();
+    protected previousRules?: Record<string, ProjectRule[]>;
     protected persistStateWriteQueue: Promise<void> = Promise.resolve();
     private readonly persistDebounceMs = 300;
     private readonly persistedStateFileName = 'session-state.json';
@@ -62,6 +68,9 @@ export abstract class PersistentReview extends ReviewSession {
         return {
             version: 5,
             isRecording: this.isRecording,
+            scopeHistory: Array.from(this.scopeHistory.values()),
+            projectRules: this.previousRules,
+            pendingPaths: Array.from(this.trackedChanges.keys()),
             fileSnapshots: Array.from(this.fileSnapshots.entries())
                 .sort(([leftPath], [rightPath]) => leftPath.localeCompare(rightPath)),
             baselineExistingFiles: Array.from(this.baselineExistingFiles.values())
@@ -210,7 +219,7 @@ export abstract class PersistentReview extends ReviewSession {
         this.reviewScopeTimer.unref?.();
     }
 
-    private async writeReviewScope(): Promise<void> {
+    protected async writeReviewScope(): Promise<void> {
         const storage = this.storage;
         const scope = this.reviewScope();
         if (!storage || !scope) {
@@ -370,6 +379,9 @@ export abstract class PersistentReview extends ReviewSession {
             version?: unknown;
             isRecording?: unknown;
             fileSnapshots?: unknown;
+            scopeHistory?: ScopeRecord[];
+            projectRules?: Record<string, ProjectRule[]>;
+            pendingPaths?: string[];
             baselineExistingFiles?: unknown;
             filesWithoutTextBaseline?: unknown;
             filesWithUnknownBaseline?: unknown;
@@ -464,6 +476,9 @@ export abstract class PersistentReview extends ReviewSession {
         return {
             version: 5,
             isRecording: candidate.isRecording,
+            scopeHistory: candidate.scopeHistory,
+            projectRules: candidate.projectRules,
+            pendingPaths: candidate.pendingPaths,
             fileSnapshots,
             baselineExistingFiles,
             filesWithoutTextBaseline,

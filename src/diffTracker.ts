@@ -7,6 +7,7 @@ import {
     buildDiffViewFromContents, groupChangeBlocks, hasSameLogicalLines
 } from '../packages/core';
 import { EditorWorkspace } from './workspaceHost';
+import { scopeFile } from './projectScope';
 export type * from '../packages/core/dist/types';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -36,6 +37,14 @@ export class DiffTracker extends ReviewTracker {
 
     constructor(storageUri?: vscode.Uri) {
         super(new EditorWorkspace(), storageUri && sessionFiles(storageUri));
+        for (const folder of vscode.workspace.workspaceFolders ?? []) {
+            const file = scopeFile(folder.uri.fsPath);
+            const refresh = (now: fs.Stats, before: fs.Stats) => {
+                if (now.nlink || before.nlink) void this.reloadIgnoreRules();
+            };
+            fs.watchFile(file, { interval: 200, persistent: false }, refresh);
+            this.disposables.push({ dispose: () => fs.unwatchFile(file, refresh) });
+        }
         this.activity = storageUri?.scheme === 'file'
             ? new ActivityJournal(
                 path.join(storageUri.fsPath, ACTIVITY_DIRECTORY),
@@ -545,7 +554,7 @@ export class DiffTracker extends ReviewTracker {
      * for the buffer until it is saved and observed like any other disk change.
      */
     public getDraftPreview(document: vscode.TextDocument): { lineChanges: LineChange[]; blocks: ChangeBlock[] } | undefined {
-        if (document.uri.scheme !== 'file' || !document.isDirty || !this.isRecording) {
+        if (document.uri.scheme !== 'file' || !document.isDirty || !this.isRecording || this.isPathIgnored(document.uri)) {
             return undefined;
         }
         const filePath = this.resolveFilePath(document.uri.fsPath);

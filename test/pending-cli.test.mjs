@@ -122,6 +122,57 @@ try {
     });
 
     const env = ['--storage', storage];
+    process.env.SECOND_GLANCE_SCOPE = path.join(sandbox, 'rules');
+    const scope = (...args) => {
+        const result = cli(['scope', ...args, '--json', ...env], root);
+        assert.equal(result.code, 0, result.err);
+        return JSON.parse(result.out);
+    };
+    const journal = path.join(storage, 'sample-window', 'highbro.second-glance', 'activity');
+    fs.mkdirSync(journal);
+    const t = new Date().toISOString();
+    fs.writeFileSync(path.join(journal, t.slice(0, 10) + '.jsonl'),
+        JSON.stringify({ t, file: at('chapters', 'intro.tex') }) + '\n');
+    assert.deepEqual(scope().folders.chapters, { pending: 1, saves: 1 });
+    assert.deepEqual(scope().extensions['.tex'], { pending: 1, saves: 1 });
+    scope('track', '**/*');
+    for (const file of ['.git', '.git/HEAD', '.git/refs/heads/main', 'sub/.git', 'sub/.git/config']) {
+        assert.equal(scope('why', file).tracked, false, file);
+    }
+    scope('remove', '**/*');
+    fs.writeFileSync(at('.gitignore'), 'notes.md\n');
+    assert.equal(scope('why', 'notes.md').source, '.gitignore');
+    const policyFile = path.join(storage, 'sample-window', 'highbro.second-glance', 'review-scope.json');
+    const originalScope = JSON.parse(fs.readFileSync(policyFile, 'utf8'));
+    const policy = { ...scope().settings, gitFiles: ['chapters/.gitignore'], exclude: ['generated/'] };
+    fs.writeFileSync(policyFile, JSON.stringify({ ...originalScope, policies: { [root]: policy } }));
+    fs.writeFileSync(at('chapters', '.gitignore'), '*.tmp\n');
+    assert.equal(scope('why', 'chapters/a.tmp').source, 'chapters/.gitignore');
+    assert.equal(scope('why', 'generated/notes.md').source, 'secondGlance.watchExclude');
+    assert.ok(scope().git.some(group => group.source === 'chapters/.gitignore'));
+    fs.writeFileSync(policyFile, JSON.stringify(originalScope));
+    scope('gitignore', 'off');
+    assert.equal(scope('why', 'notes.md').tracked, true);
+    scope('gitignore', 'on');
+    assert.equal(scope('why', 'notes.md').rule.author, 'agent');
+    scope('ignore', 'chapters/', '*.txt', '--as', 'codex', '--reason', 'generated');
+    assert.equal(JSON.parse(cli(['status', '--json', ...env, 'chapters'], root).out).files.length, 0);
+    assert.equal(scope('why', 'chapters/intro.tex').rule.author, 'codex');
+    assert.equal(scope('why', 'chapters/intro.tex').rule.reason, 'generated');
+    scope('track', '/notes.md');
+    assert.equal(scope('why', 'notes.md').tracked, true);
+    scope('only', '*.tex');
+    assert.equal(scope('why', 'notes.md').tracked, false);
+    scope('remove', 'chapters/');
+    assert.equal(scope('why', 'chapters/intro.tex').tracked, true);
+    assert.equal(scope('why', 'chapters/intro.tex').rule.kind, 'only');
+    scope('remove', '*.tex');
+    scope('remove', '*.txt');
+    scope('remove', '/notes.md');
+    scope('remove', 'gitignore');
+    assert.equal(fs.readFileSync(at('.gitignore'), 'utf8'), 'notes.md\n');
+    assert.equal(fs.existsSync(at('.vscode', 'settings.json')), false);
+    fs.unlinkSync(at('.gitignore'));
     let result = cli(['status', ...env], at('chapters'));
     assert.equal(result.code, 0, result.err);
     assert.equal(result.out, [

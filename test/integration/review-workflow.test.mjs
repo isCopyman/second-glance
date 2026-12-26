@@ -503,6 +503,8 @@ describe('Second Glance Extension Host', () => {
     });
 
     describe('stopping review of a file or folder', () => {
+        const { changeRules, readRules, saveRules } = require('../../out/projectScope.js');
+        const { PendingReviewPanel } = require('../../out/pendingReviewPanel.js');
         let outputName;
         let outputDir;
         let outputFile;
@@ -527,7 +529,7 @@ describe('Second Glance Extension Host', () => {
 
         afterEach(async () => {
             const config = vscode.workspace.getConfiguration('secondGlance');
-            await config.update('watchExclude', undefined, vscode.ConfigurationTarget.Workspace);
+            saveRules(path.dirname(fileUri.fsPath), []);
             // The fixture workspace switches .gitignore rules off; the .gitignore cases turn them on.
             await config.update('useGitIgnoreExcludes', false, vscode.ConfigurationTarget.Workspace);
             if (gitignoreBefore === undefined) {
@@ -535,7 +537,7 @@ describe('Second Glance Extension Host', () => {
             } else {
                 await writeText(gitignoreUri, gitignoreBefore);
             }
-            await api.reloadIgnoreRules?.();
+            await api.tracker.reloadIgnoreRules();
             await rm(outputDir.fsPath, { recursive: true, force: true });
         });
 
@@ -544,20 +546,54 @@ describe('Second Glance Extension Host', () => {
         const useGitignoreRules = () => vscode.workspace.getConfiguration('secondGlance')
             .update('useGitIgnoreExcludes', true, vscode.ConfigurationTarget.Workspace);
 
-        it('adds an anchored rule to this workspace only', async () => {
-            assert.equal(await vscode.commands.executeCommand('secondGlance.excludeFromReview', outputDir, 'settings'), true);
-            const workspaceRules = vscode.workspace.getConfiguration('secondGlance').inspect('watchExclude')?.workspaceValue;
-            assert.deepEqual(workspaceRules, [`/${outputName}/`]);
+        it('saves an anchored local rule without touching settings or Git', async () => {
+            const root = path.dirname(fileUri.fsPath);
+            assert.equal(await vscode.commands.executeCommand('secondGlance.excludeFromReview', outputDir), true);
+            assert.equal(vscode.workspace.getConfiguration('secondGlance').inspect('watchExclude')?.workspaceValue, undefined);
+            assert.equal(readRules(root)[0].pattern, '/' + outputName + '/');
             assert.equal(await pendingHasOutput(), false);
             assert.equal(await readText(gitignoreUri).catch(() => undefined), gitignoreBefore);
         });
 
-        it('can write the rule to the folder .gitignore instead', async () => {
-            await useGitignoreRules();
-            assert.equal(await vscode.commands.executeCommand('secondGlance.excludeFromReview', outputDir, 'gitignore'), true);
-            assert.ok((await readText(gitignoreUri)).split(/\r?\n/).includes(`/${outputName}/`));
-            assert.equal(vscode.workspace.getConfiguration('secondGlance').inspect('watchExclude')?.workspaceValue, undefined);
+        it('shows CLI exclusions and starts again at saved disk from the Pending footer', async () => {
+            const root = path.dirname(fileUri.fsPath);
+            changeRules(root, 'ignore', ['/' + outputName + '/'], 'helper', 'generated');
+            await waitFor(async () => !await pendingHasOutput(), 'CLI changes without reloading');
+            const panel = new PendingReviewPanel(vscode.Uri.file(root), api.tracker);
+            const entry = () => panel.buildState().scope.find(item => item.file === outputFile.fsPath);
+            assert.equal(entry().author, 'helper');
+            assert.equal(entry().reason, 'generated');
+            await writeText(outputFile, 'during exclusion');
+            await panel.handleMessage({ command: 'trackAgain', filePath: outputFile.fsPath });
+            assert.ok(entry().since);
             assert.equal(await pendingHasOutput(), false);
+            await writeText(outputFile, 'after');
+            await waitFor(pendingHasOutput, 'edited after resuming');
+            assert.equal(api.tracker.getOriginalContent(outputFile.fsPath), 'during exclusion');
+            panel.dispose();
+        });
+
+        it('edits a single project rule in the scope panel and preserves assistant rules', async () => {
+            const root = path.dirname(fileUri.fsPath);
+            const { WatchExcludePanel } = require('../../out/watchExcludePanel.js');
+            const config = vscode.workspace.getConfiguration('secondGlance');
+            const before = config.inspect('watchExclude')?.globalValue;
+            changeRules(root, 'ignore', ['*.tmp'], 'helper');
+            const panel = WatchExcludePanel.createOrShow(vscode.Uri.file(root), api.tracker);
+            try {
+                await panel.handleMessage({ command: 'reload', root });
+                const patterns = ['/' + outputName + '/'];
+                await panel.handleMessage({ command: 'add', root, kind: 'ignore', patterns });
+                const rules = readRules(root);
+                assert.equal(rules[1].author, 'user');
+                assert.equal(await pendingHasOutput(), false);
+                await panel.handleMessage({ command: 'delete', root, kind: 'ignore', patterns, time: rules[1].time });
+                assert.deepEqual(readRules(root), [rules[0]]);
+                assert.equal(rules[0].author, 'helper');
+                assert.deepEqual(vscode.workspace.getConfiguration('secondGlance').inspect('watchExclude')?.globalValue, before);
+            } finally {
+                panel.dispose();
+            }
         });
 
         it('applies a hand-edited .gitignore without a restart', async () => {

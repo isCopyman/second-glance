@@ -2047,6 +2047,145 @@ await runCase('baseline initialization refuses an unavailable watcher', async ()
 
 currentContract = 'scope';
 
+await runCase('even explicit tracking cannot review or reject Git metadata', async () => {
+    const tracker = new DiffTracker();
+    const paths = ['.git/HEAD', '.git/refs/heads/main', 'submodule/.git', 'nested/.git/config']
+        .map(file => path.join(workspaceRoot, file));
+    for (const file of paths) await writeText(file, 'first');
+    findFilesHook = async () => paths.map(Uri.file);
+    configurationValues.set('secondGlance.useGitIgnoreExcludes', false);
+    configurationValues.set('secondGlance.useBuiltInExcludes', false);
+    tracker.workspace.projectRules = () => [{ kind: 'track', pattern: '**/*', author: 'bot', time: new Date().toISOString() }];
+    tracker.isRecording = true;
+    tracker.baselineBuilding = true;
+    try {
+        await tracker.initializeWorkspaceSnapshots(tracker.recordingGeneration);
+        for (const file of paths) {
+            await writeText(file, 'second');
+            await tracker.readFileAndUpdate(file, Uri.file(file));
+            assert.equal(await tracker.revertFile(file), false);
+            assert.equal(await fs.readFile(file, 'utf8'), 'second');
+            assert.equal(tracker.getOriginalContent(file), undefined);
+            assert.equal(tracker.testIgnorePath(file).ignored, true);
+        }
+    } finally { await tracker.dispose(); }
+});
+
+await runCase('an offline exclusion retains the last Pending membership and offers a fresh start', async () => {
+    const { changeRules } = require('../out/projectScope.js');
+    process.env.SECOND_GLANCE_SCOPE = path.join(workspaceRoot, '.private');
+    const file = path.join(workspaceRoot, 'notes.md');
+    const reverted = path.join(workspaceRoot, 'clean.md');
+    const storage = Uri.file(path.join(workspaceRoot, '.store'));
+    configurationValues.set('secondGlance.useGitIgnoreExcludes', false);
+    findFilesHook = async () => [file, reverted].map(Uri.file);
+    let tracker = new DiffTracker(storage);
+    try {
+        for (const item of [file, reverted]) await writeText(item, 'first');
+        tracker.isRecording = true;
+        tracker.baselineBuilding = true;
+        await tracker.initializeWorkspaceSnapshots(tracker.recordingGeneration);
+        const flush = async () => {
+            clearTimeout(tracker.persistTimer);
+            tracker.persistTimer = undefined;
+            await tracker.flushPersistState(true);
+        };
+        await flush();
+        await writeText(reverted, 'second');
+        await tracker.readFileAndUpdate(reverted, Uri.file(reverted));
+        await flush();
+        await writeText(reverted, 'first');
+        await tracker.readFileAndUpdate(reverted, Uri.file(reverted));
+        await tracker.dispose();
+        const index = path.join(storage.fsPath, 'session-state.json');
+        assert.deepEqual(JSON.parse(await fs.readFile(index, 'utf8')).pendingPaths, []);
+        tracker = new DiffTracker(storage);
+        assert.ok(await tracker.restorePersistedState());
+        await flush();
+        await writeText(file, 'second');
+        await tracker.readFileAndUpdate(file, Uri.file(file));
+        assert.ok(tracker.getTrackedChange(file));
+        await tracker.dispose();
+        changeRules(workspaceRoot, 'ignore', ['*.md'], 'helper', 'scratch');
+        tracker = new DiffTracker(storage);
+        assert.ok(await tracker.restorePersistedState());
+        assert.equal(tracker.scopeHistory.get(file).pending, true);
+        assert.equal(tracker.scopeHistory.get(file).decision.rule.author, 'helper');
+        assert.equal(tracker.scopeHistory.get(reverted).pending, false);
+        assert.equal(tracker.getTrackedChanges().length, 0);
+        changeRules(workspaceRoot, 'track', ['/notes.md'], 'user');
+        await tracker.reloadIgnoreRules();
+        assert.equal(tracker.getOriginalContent(file), 'second');
+    } finally {
+        await tracker.dispose();
+        delete process.env.SECOND_GLANCE_SCOPE;
+    }
+});
+
+await runCase('project rules retire Pending and rejoin from disk without advancing adjacent files', async () => {
+    const { changeRules } = require('../out/projectScope.js');
+    const root = workspaceRoot;
+    process.env.SECOND_GLANCE_SCOPE = path.join(root, '.private');
+    const notes = path.join(root, 'notes.md');
+    const other = path.join(root, 'other.md');
+    const privateNote = path.join(root, 'private.txt');
+    await writeText(notes, 'old');
+    await writeText(other, 'other');
+    await writeText(privateNote, 'scratch');
+    configurationValues.set('secondGlance.trackInclude', ['**/*.md']);
+    configurationValues.set('secondGlance.useGitIgnoreExcludes', false);
+    findFilesHook = async () => [notes, other, privateNote].map(file => Uri.file(file));
+    const storage = Uri.file(path.join(root, '.store'));
+    let tracker = new DiffTracker(storage);
+    tracker.isRecording = true;
+    tracker.baselineBuilding = true;
+    try {
+        await tracker.initializeWorkspaceSnapshots(tracker.recordingGeneration);
+        assert.equal(tracker.getOriginalContent(privateNote), undefined);
+        for (const file of [notes, other]) {
+            await writeText(file, 'edited');
+            await tracker.readFileAndUpdate(file, Uri.file(file));
+        }
+        changeRules(root, 'ignore', ['/notes.md'], 'helper', 'test');
+        await tracker.reloadIgnoreRules();
+        assert.equal(tracker.getTrackedChange(notes), undefined);
+        assert.equal(tracker.scopeHistory.get(notes).decision.rule.author, 'helper');
+        assert.equal(tracker.getDraftPreview({
+            isDirty: true, uri: Uri.file(notes), version: 1, getText: () => 'unsaved'
+        }), undefined, 'ignored drafts have no review actions');
+        await tracker.dispose();
+        await writeText(notes, 'while away');
+        tracker = new DiffTracker(storage);
+        assert.equal(await tracker.restorePersistedState(), true);
+        assert.equal(tracker.scopeHistory.get(notes).pending, true);
+        let listings = 0;
+        findFilesHook = async () => {
+            listings++;
+            return [notes, other, privateNote].map(file => Uri.file(file));
+        };
+        changeRules(root, 'track', ['/notes.md'], 'user');
+        await tracker.reloadIgnoreRules();
+        assert.equal(listings, 0, 'returning a known file must not enumerate the project');
+        changeRules(root, 'track', ['/private.txt'], 'user');
+        await tracker.reloadIgnoreRules();
+        assert.equal(tracker.getOriginalContent(privateNote), 'scratch');
+        assert.equal(tracker.getOriginalContent(notes), 'while away');
+        assert.equal(tracker.getTrackedChange(notes), undefined);
+        assert.ok(tracker.scopeHistory.get(notes).since);
+        assert.equal(tracker.getOriginalContent(other), 'other');
+        assert.equal(tracker.getTrackedChange(other).currentContent, 'edited');
+        await writeText(notes, 'new');
+        await tracker.readFileAndUpdate(notes, Uri.file(notes));
+        assert.equal(tracker.getTrackedChange(notes).currentContent, 'new');
+        changeRules(root, 'only', ['*.md', '*.txt'], 'helper');
+        await tracker.reloadIgnoreRules();
+        assert.equal(tracker.testIgnorePath(privateNote).ignored, false, 'later whitelist member still has its exception');
+    } finally {
+        await tracker.dispose();
+        delete process.env.SECOND_GLANCE_SCOPE;
+    }
+});
+
 await runCase('enabled VS Code watcher exclusions omit matching paths from baseline', async () => {
     const filePath = path.join(workspaceRoot, 'watcher-suppressed', 'captured.txt');
     await writeText(filePath, 'baseline');
@@ -4711,6 +4850,13 @@ if (rescanBenchmark) {
         tracker.isPathIgnored = () => false;
         findFilesHook = async () => filePaths.map(Uri.file);
 
+        const read = tracker.workspace.read.bind(tracker.workspace);
+        let bytes = 0;
+        tracker.workspace.read = async uri => {
+            const data = await read(uri);
+            bytes += data.byteLength;
+            return data;
+        };
         const startedAt = performance.now();
         const result = await tracker.rescanPendingScope();
         const elapsedMs = performance.now() - startedAt;
@@ -4719,8 +4865,33 @@ if (rescanBenchmark) {
         assert.equal(result.scannedFileCount, fileCount);
         assert.equal(result.discoveredFilePaths.length, fileCount);
         assert.ok(elapsedMs < 15_000, `Expected 2000-file Rescan under 15s, received ${elapsedMs.toFixed(0)}ms`);
-        console.log(`BENCHMARK manual Rescan ${fileCount} files: ${elapsedMs.toFixed(0)}ms`);
+        const retained = [...tracker.fileSnapshots.values()].reduce((n, text) => n + Buffer.byteLength(text), 0);
+        console.log(`BENCHMARK manual Rescan ${fileCount} files: ${elapsedMs.toFixed(0)}ms, ` +
+            `${bytes} bytes read, ${retained} baseline bytes, peak RSS ${process.resourceUsage().maxRSS} KiB`);
         await tracker.dispose();
+
+        const scope = new DiffTracker();
+        activate(scope);
+        scope.baselineBuilding = true;
+        configurationValues.set('secondGlance.useGitIgnoreExcludes', false);
+        const rules = [];
+        scope.workspace.projectRules = () => rules.slice();
+        scope.workspace.read = tracker.workspace.read;
+        await scope.initializeWorkspaceSnapshots(scope.recordingGeneration);
+        bytes = 0;
+        const startScope = performance.now();
+        const pattern = '/rescan-benchmark/part-0000.txt';
+        rules.push({ kind: 'ignore', pattern, author: 'helper', time: new Date().toISOString() });
+        await scope.reloadIgnoreRules();
+        rules.push({ kind: 'track', pattern, author: 'user', time: new Date().toISOString() });
+        await scope.reloadIgnoreRules();
+        const elapsed = performance.now() - startScope;
+        assert.equal(bytes, Buffer.byteLength(`content ${filePaths[0]}\n`));
+        assert.equal(scope.fileSnapshots.size, fileCount);
+        const baseline = [...scope.fileSnapshots.values()].reduce((n, text) => n + Buffer.byteLength(text), 0);
+        console.log(`BENCHMARK scope exclude and resume one of ${fileCount} files: ${elapsed.toFixed(0)}ms, ` +
+            `${bytes} bytes read, ${baseline} baseline bytes, peak RSS ${process.resourceUsage().maxRSS} KiB`);
+        await scope.dispose();
     }, { benchmark: true });
 }
 

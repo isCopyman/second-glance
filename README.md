@@ -11,14 +11,16 @@ You can use it in any folder, with or without Git.
 
 ## Install and try it
 
-1. In **VS Code 1.145 or later**, open **Extensions → … → Install from VSIX…** and select
-   `second-glance-<version>.vsix`. If you have the source, run `npm ci` and then `npm run package`
-   in the repository root to build the VSIX.
-2. Open a folder. On first use, wait for **Baseline ready** in the status bar, then change a line
-   in a text file and save it.
-3. Open **Second Glance → Pending Changes** in the sidebar and click the filename.
-   **Keep** marks that change as reviewed and leaves the file alone.
-   **Reject** restores the previous text in the file. Neither action stages or commits anything.
+1. Use **VS Code 1.145 or later**. In the download folder, run `code --install-extension second-glance-0.23.0.vsix`
+   or select that file under **Extensions → … → Install from VSIX…**. To build a VSIX from source,
+   run `npm ci` and then `npm run package` in the repository root.
+2. Open a folder that already contains a text file. Wait for **Baseline ready** in the status bar.
+   It changes to **Recording** after a few seconds. Edit a line in the file and save.
+3. Click **Second Glance** in the Activity Bar. Wait for the file to appear in **Pending Changes**,
+   then click the file count to open **All Pending Changes**. Click **Keep** beside the change.
+   Your saved text stays in place.
+4. Edit the same line again and save. Return to **All Pending Changes** and click **Reject** beside
+   the change. The file returns to the version you just kept. These steps work without Git or proposed APIs.
 
 Upgrading from DiffTrackerPlus? Disable the old extension and reload the window first.
 [See what gets copied](CHANGELOG.md#english).
@@ -147,6 +149,16 @@ Threads live in `~/.second-glance/comments` and follow the quoted text and its s
 They leave source files and Pending unchanged. Ask an agent to run `second-glance comments`
 to see them. See the [user guide](docs/user-guide.md#file-comments) for details.
 
+## Let an agent manage tracking
+
+With `~/.second-glance/bin` on PATH, an agent can [inspect Pending counts and save activity](docs/user-guide.md#tracking-scope-and-language), exclude build output, or bring an ignored note back into review from the project root.
+
+```bash
+second-glance scope --json
+second-glance scope ignore "/output/" --as codex --reason "Build output"
+second-glance scope track "/notes/draft.md" --as codex
+```
+
 ## Pending for agents (the second-glance command)
 
 Add `~/.second-glance/bin` to your PATH. Coding agents and shell scripts can read what changed since the last review,
@@ -242,3 +254,5 @@ api?.onDidChangeBaselineState(state => {
 
 Second Glance evolved from Wizyoung/diff-tracker through the subsequent forks by TinyTigerPan and virtushda.
 It is released under the [MIT License](LICENSE). See [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES) for bundled software and code adapted from VS Code.
+
+Friends: [LINUX DO](https://linux.do)

@@ -247,3 +247,19 @@ button { font: inherit; }
     background: var(--vscode-button-background);
 }
 .action.start-recording:hover { background: var(--vscode-button-hoverBackground); }
+
+.scope-footer {
+    border-top: 1px solid var(--vscode-sideBarSectionHeader-border);
+    padding: 6px 12px;
+}
+.scope-footer summary { cursor: pointer; }
+.scope-file { padding: 6px 0; overflow-wrap: anywhere; color: var(--vscode-descriptionForeground); }
+.scope-file strong { color: var(--vscode-foreground); }
+.scope-file button {
+    margin-top: 4px;
+    padding: 3px 6px;
+    cursor: pointer;
+    color: var(--vscode-button-secondaryForeground);
+    background: var(--vscode-button-secondaryBackground);
+    border: none;
+}

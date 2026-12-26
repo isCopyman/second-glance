@@ -171,10 +171,24 @@ from the Pending `…` menu to pause. The choice survives reopening the workspac
 the pause. **Start fresh from now** accepts all saved changes as the new baseline.
 **Auto-start Recording** only applies when the workspace has no saved session.
 
-Under **Tracking scope & ignores**, positive include patterns and custom ignore patterns are
-separate actions. The same group exposes `.gitignore`, built-in, Unity, VS Code exclude, and known
-binary filters, so the effective scope is not hidden in JSON settings. The scope editor can test a
-workspace-relative path against the currently saved configuration.
+Under **Tracking scope & ignores**, select a project, add one Git ignore pattern per line, or remove
+an individual rule. **Global settings** opens VS Code separately. Project rules and the Explorer
+exclusion action write only to `~/.second-glance/scope/`. They take priority over settings and
+built-in exclusions. Size and binary limits still apply.
+
+- `second-glance scope` lists rules and groups Pending file counts and observed saves over seven days
+  by directory and extension. Add `--json` for scripts. VS Code supplies its most recently recorded
+  settings. Without a session the command uses defaults and the current directory.
+- `scope why <file>` explains the matching source. `scope ignore <patterns...>` excludes files.
+  `scope only <patterns...>` replaces the allowlist and retains existing filters within it.
+  Later matches win. Use `scope track <pattern>` to make an exception even for Git-ignored files.
+- `scope gitignore on|off` overrides the Git setting. `scope remove gitignore` restores it.
+  `scope remove <pattern>` removes an exact project pattern. Use `--as` and `--reason` when adding
+  rules to explain who requested them and why.
+
+Open **No longer tracking** below Pending to inspect excluded changes. Tracking again uses saved
+disk contents when the extension applies the rule. **Tracking again** shows that time. Earlier
+edits stay out of Pending. Existing History entries remain available.
 
 **Interface language** supports Follow VS Code, English, and Simplified Chinese. Changing it
 refreshes the extension-owned Pending, Settings, Second Glance History, Workspace Checkpoints,
