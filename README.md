@@ -2,12 +2,21 @@
 
 [中文](README_CN.md) · [Illustrated guide](docs/illustrated-guide.en.md) · [Changelog](CHANGELOG.md#english)
 
-**What changed since your last review?** An AI agent edits a draft you’ve already checked.
-You make a few fixes of your own. Second Glance shows you what still needs a decision in VS Code.
+Your agent just committed its changes. `git diff` is empty, and you haven’t read a single line.
 
-Second Glance stores a local copy of the text you approved. **Pending Changes** compares it
-with what’s saved now. Review one change at a time and pick up where you left off after a restart.
-You can use it in any folder, with or without Git.
+Second Glance remembers where you left off. It puts everything that’s changed since then on one page, whether Claude Code, Codex, a script, or you made the edit. Keep or reject each change as you go. It works across commits and even in folders without Git.
+
+![Git is clean after a commit. Second Glance still shows four files. The reviewer keeps three changes and rejects a broken time conversion.](docs/images/demo.webp)
+
+## How is this different from Git?
+
+Git remembers what you committed. Second Glance remembers what you reviewed.
+
+- You can use `git add` to mark what you’ve checked. That works until your agent runs `git add` too.
+- After several rounds of edits, `git diff` can still show them all together. Second Glance shows just what changed since your last review.
+- In a paper or a README, a whole paragraph can be one line. Change two words and a line diff colors the whole paragraph. Word style marks the two words.
+
+You still use Git to commit, manage branches, and push. Second Glance leaves those decisions to you.
 
 ## Install and try it
 
@@ -25,17 +34,21 @@ You can use it in any folder, with or without Git.
 Upgrading from DiffTrackerPlus? Disable the old extension and reload the window first.
 [See what gets copied](CHANGELOG.md#english).
 
-## Pick a review mode
+## Review several files together
 
-Run **Second Glance: Select Review Mode** from the Command Palette. The screenshots below show
-the same four edits to a book fair notice.
+Click the file count in the sidebar to see the login handler, rate limit, and tests together.
+In the last change, the agent divided by 1,000 to convert seconds to milliseconds. Click **Reject** to restore the multiplication.
+
+![All Pending Changes shows four files, including a change to the session expiry calculation.](docs/images/overview.png)
+
+## Three ways to review a single file
+
+Run **Second Glance: Select Review Mode** from the Command Palette to switch modes.
 
 ### Git style · Compare whole lines
 
-Start here for a code review. The default mode opens VS Code’s built-in diff in a separate
-**Review** tab. Read the old and new lines together and edit the current version right there.
-
-![Git style shows the old and new opening times on separate lines in the Review tab.](docs/images/review-tab-git-style.png)
+The default mode opens VS Code’s built-in diff in a separate **Review** tab.
+Read the old and new lines together and edit the current version right there.
 
 ### Cursor style · Work through a batch of edits
 
@@ -45,14 +58,13 @@ text. Use the floating arrows to move between changes or **Keep** and **Reject**
 The red rows and floating controls need [one-time API authorization](docs/proposed-inline-review.md).
 Without it, you can still review changes using text buttons above each block.
 
-![Cursor style shows the first of four changes with a floating toolbar beside the old text.](docs/images/in-file-cursor-style.png)
+![In rateLimit.ts, the old code appears in red above the new code. The login limit drops from ten attempts per minute to five.](docs/images/inline.png)
 
 ### Word style · Read a paragraph in context
 
-For prose, Markdown or LaTeX, follow the sentence straight through. Deleted words appear
-struck through beside their replacements, so you can spot a small change like “nine” to “eight”.
+In Markdown or LaTeX, you can read deleted words alongside their replacements. In this design note, the cleanup job went from running every minute to running every hour.
 
-![Word style strikes through “nine” and highlights “eight” in the same sentence.](docs/images/in-file-word-style.png)
+![The design note shows two word changes in a single paragraph, including the new cleanup interval.](docs/images/word.png)
 
 ## After your first review
 

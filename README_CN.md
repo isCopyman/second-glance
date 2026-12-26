@@ -2,11 +2,21 @@
 
 [English](README.md) · [图解手册](docs/illustrated-guide.md) · [更新记录](CHANGELOG.md#中文)
 
-**上次看过以后，又改了哪些地方？** 你刚审完一份文档，AI 又改了一轮，你自己也补了几句。打开 VS Code，Second Glance 会把还没审过的改动列出来。
+agent 改完代码顺手就提交了，`git diff` 是空的，可你一行都还没看。
 
-Second Glance 在本地保存一份你确认过的内容，随时和磁盘上的最新版本对比。即使重启 VS Code，也能从上次停下的地方接着审。没有 Git 的文件夹也能用。
+Second Glance 记着你看到哪儿。从那以后，不管是 Claude Code、Codex、脚本还是你自己改的，都列在一页里，一处一处保留或拒绝。提没提交都一样，没有 Git 的文件夹也能用。
 
-![全部待审把七个文件的改动放在同一页，左侧选文件，右侧逐处保留或拒绝。](docs/images/hero-wide.png)
+![提交后 Git 没有改动，Second Glance 仍列出 4 个待审文件。保留前三处，拒绝把秒换算成毫秒时误用的除法。](docs/images/demo.webp)
+
+## 和 Git 有什么不同
+
+Git 记着你提交到哪儿，Second Glance 记着你看到哪儿。
+
+- 看过的先 `git add` 当记号，也行，直到 agent 自己也跑了一次 `git add`。
+- 一轮一轮地改，`git diff` 每次都从头列。这里只列你上次看过之后的。
+- 论文和文档一段就是一行，改两个词，按行对比整段都变色。这里只标那两个词。
+
+提交、分支、推送还是 Git 的事，它不替你做。
 
 ## 安装后试一次
 
@@ -17,15 +27,19 @@ Second Glance 在本地保存一份你确认过的内容，随时和磁盘上的
 
 从 DiffTrackerPlus 升级时，请先停用旧扩展并重新加载窗口。[查看旧数据迁移说明](CHANGELOG.md#中文)。
 
-## 三种审法怎么选
+## 在一页里审完几个文件
 
-在命令面板中运行 **Second Glance: 选择审阅模式** 即可切换。下面三张图用的是同一份书市通知，里面改了四处。
+点侧栏的文件数，就能一起看登录逻辑、限流和测试。最后一处把 `ttlSeconds * 1000` 改成了除法。点「拒绝」，就能把这一行改回来。
+
+![全部待审列出四个文件。最后一处改动把会话过期时间的乘法换成了除法。](docs/images/overview.png)
+
+## 单个文件的三种审法
+
+在命令面板中运行 **Second Glance: 选择审阅模式** 即可切换。
 
 ### Git 式 · 逐行对照
 
-审代码时可以先用默认的 Git 式。VS Code 会单独打开一个「审阅」标签，按行列出改动前后的内容。发现要调整的地方，直接在新版上改就行。
-
-![Git 式在审阅标签中分两行显示开门时间的改动。](docs/images/review-tab-git-style.png)
+默认的 Git 式会打开 VS Code 自带的对比编辑器。「审阅」标签里按行列出改动前后的内容，可以直接编辑新版。
 
 ### Cursor 式 · 在原文件里逐块审
 
@@ -33,13 +47,13 @@ AI 一次改了很多地方，想边看边改，就用 Cursor 式。红色旧文
 
 红色旧文和浮动工具条需要[一次性授权](docs/proposed-inline-review.md)。暂时不授权，也能用每块上方的文字按钮审阅。
 
-![Cursor 式在旧文旁显示浮动工具条，当前是四处改动中的第一处。](docs/images/in-file-cursor-style.png)
+![在 rateLimit.ts 里，红色旧代码在上，绿色新代码在下。每分钟的登录次数上限从 10 改为 5。](docs/images/inline.png)
 
 ### Word 式 · 顺着原句读
 
-改文章、Markdown 或 LaTeX 时，常常一段只动了几个词。Word 式给删掉的词加删除线，把新词标在旁边。比如通知里把开门时间从九点改到八点，读到这一句就能看出来。
+写 Markdown 或 LaTeX 时，一段话常常只有一行。Word 式把删掉的词划掉，新词放在旁边。比如这份设计说明把清理频率从每分钟改成了每小时。
 
-![Word 式在同一句中划掉 nine，在旁边标出 eight。](docs/images/in-file-word-style.png)
+![设计说明中，分钟改为小时，遍历改为扫描。](docs/images/word.png)
 
 ## 审完第一处以后
 

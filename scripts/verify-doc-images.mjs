@@ -34,11 +34,24 @@ for (const name of markdownNames) {
         referenced.add(match[1]);
     }
 }
+for (const name of ['README.md', 'README_CN.md']) {
+    const text = await readFile(path.join(repositoryRoot, name), 'utf8');
+    for (const match of text.matchAll(/!\[[^\]]*\]\(docs\/images\/([^\s)]+)\)/g)) {
+        referenced.add(match[1]);
+    }
+}
 const references = [...referenced];
 
 for (const name of references) {
     const filePath = path.join(imageRoot, name);
-    const image = PNG.sync.read(await readFile(filePath));
+    const bytes = await readFile(filePath);
+    if (name.endsWith('.webp')) {
+        if (bytes.toString('ascii', 8, 12) !== 'WEBP' || !bytes.includes('ANIM')) {
+            throw new Error(`${name} must be an animated WebP.`);
+        }
+        continue;
+    }
+    const image = PNG.sync.read(bytes);
     if (image.width < 100 || image.height < 100) {
         throw new Error(`${name} is unexpectedly small: ${image.width}x${image.height}`);
     }
@@ -53,4 +66,4 @@ if (unreferenced.length > 0) {
     throw new Error(`Unreferenced documentation PNGs: ${unreferenced.join(', ')}`);
 }
 
-console.log(`Verified ${references.length} documentation PNGs.`);
+console.log(`Verified ${references.length} documentation images.`);
