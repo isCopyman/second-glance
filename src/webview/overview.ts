@@ -50,7 +50,12 @@ function button(text: string, title: string, click: () => void, cls = '') {
     node.setAttribute('aria-label', title);
     node.textContent = text;
     node.className = cls;
-    node.onclick = event => { event.stopPropagation(); click(); };
+    node.onclick = event => {
+        event.stopPropagation();
+        // A pointer click selects the block for subsequent review shortcuts.
+        if (event.detail) node.blur();
+        click();
+    };
     return node;
 }
 
@@ -102,6 +107,7 @@ function select(file: FileView, index: number) {
 }
 
 function go(path: string, index = 0, offset = 0) {
+    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
     jump = { path, index, offset };
     render();
 }
@@ -367,6 +373,8 @@ window.addEventListener('keydown', event => {
         return;
     }
     if (event.ctrlKey || !['arrowdown', 'arrowup', 'j', 'k', 'enter', 'backspace'].includes(key)) return;
+    // Preserve native activation after Tab, including Reject and file navigation.
+    if (event.target instanceof HTMLButtonElement && (key === 'enter' || key === 'backspace')) return;
     event.preventDefault();
     if (key === 'j' || key === 'arrowdown') return move(1);
     if (key === 'k' || key === 'arrowup') return move(-1);
