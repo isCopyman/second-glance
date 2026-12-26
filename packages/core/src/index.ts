@@ -15,3 +15,4 @@ export { MAX_TRACKABLE_FILE_SIZE_BYTES, isLikelyBinary, computePending, readStor
 export * from './vscodeExcludeMatcher';
 export * from './workspaceHost';
 export * from './reviewTracker';
+export * from './scopeRules';

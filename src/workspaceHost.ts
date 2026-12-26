@@ -1,8 +1,10 @@
 import { settings } from './settings';
+import { readRules } from './projectScope';
 import * as vscode from 'vscode';
 import type { WorkspaceHost, Observation } from '../packages/core';
 
 export class EditorWorkspace implements WorkspaceHost {
+    projectRules(root: vscode.WorkspaceFolder) { return readRules(root.uri.fsPath); }
     get roots() { return vscode.workspace.workspaceFolders; }
     rootFor(file: vscode.Uri) { return vscode.workspace.getWorkspaceFolder(file); }
     file(path: string) { return vscode.Uri.file(path); }

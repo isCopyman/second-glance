@@ -1,4 +1,5 @@
 import { PersistentReview } from './persistentReview';
+import { ProjectRules, ScopeSettings, gitPattern, latexLog, explainScope } from './scopeRules';
 import { MAX_TRACKABLE_FILE_SIZE_BYTES, isLikelyBinary, ReviewScope } from './pendingStore';
 import { CurrentFileState, FileFingerprint } from './reviewSession';
 import type { SessionFiles } from './sessionFiles';
@@ -50,12 +51,29 @@ const KNOWN_BINARY_FILE_EXTENSIONS = new Set([
 ]);
 
 export type CaptureFailure = 'baselineResetFailedStopped' | 'baselineInitializationFailedStopped' | 'settingsChanged';
+
+export function knownBinary(file: string): boolean {
+    return KNOWN_BINARY_FILE_EXTENSIONS.has(path.extname(file).toLowerCase());
+}
+
+export function defaultScope(root: string, unity = true, latex = true): ScopeSettings {
+    const builtins = DEFAULT_EXCLUDE_DIRECTORY_NAMES.map(name => `**/${name}/`);
+    if (unity && fs.existsSync(path.join(root, 'ProjectSettings', 'ProjectVersion.txt'))) {
+        builtins.push(...UNITY_ROOT_EXCLUDE_DIRECTORY_NAMES.map(name => `/${name}/`));
+    }
+    if (latex) builtins.push(...LATEX_OUTPUT_PATTERNS);
+    return { builtins, gitignore: true, binary: true, latexLogs: latex, include: [], exclude: [], vscode: {} };
+}
 export type CaptureWarning = 'waitForFileOperationBeforeStart' | 'waitForFileOperationBeforeReset';
 
 /** The host supplies editor guards, notifications and disk access. The tracker owns the watch lifecycle. */
 export abstract class ReviewTracker extends PersistentReview {
     protected disposables: Subscription[] = [];
     private fileWatchers: Subscription[] = [];
+    private project = new Map<string, ProjectRules>();
+    private gitFiles = new Map<string, string[]>();
+    private refreshAfterCapture = false;
+    private restoredPending = new Set<string>();
     private ignoreMatchers = new Map<string, Ignore>();
     private vscodeExcludeMatchers = new Map<string, VSCodeExcludeMatcher>();
     private trackIncludeMatchers = new Map<string, VSCodeExcludeMatcher>();
@@ -96,6 +114,10 @@ export abstract class ReviewTracker extends PersistentReview {
     private publishBaseline(state: 'ready' | 'building' | 'idle'): void {
         if (state === 'ready') {
             this.scheduleReviewScopeWrite();
+            if (this.refreshAfterCapture) {
+                this.refreshAfterCapture = false;
+                void this.reloadIgnoreRules();
+            }
         }
         this.baselineChanged(state);
     }
@@ -150,6 +172,10 @@ export abstract class ReviewTracker extends PersistentReview {
         const generation = ++this.recordingGeneration;
 
         this.isRecording = state.isRecording;
+        this.scopeHistory.clear();
+        for (const record of state.scopeHistory ?? []) this.scopeHistory.set(record.file, record);
+        this.previousRules = state.projectRules;
+        this.restoredPending = new Set(state.pendingPaths);
         this.preferredFilePaths.clear();
         this.fileSnapshots = new Map(state.fileSnapshots.map(([filePath, content]) =>
             [this.rememberFilePath(filePath), content]
@@ -365,14 +391,19 @@ export abstract class ReviewTracker extends PersistentReview {
 
     /** A saved .gitignore applies at once instead of after the next restart. */
     private reloadIgnoreRulesAfterGitignoreEdit(uri: FileRef): void {
-        if (path.basename(uri.fsPath) === '.gitignore' && this.shouldUseGitIgnoreExcludes()) {
+        if (path.basename(uri.fsPath) === '.gitignore' &&
+            (this.project.get(this.workspace.rootFor(uri)?.uri.fsPath ?? '')?.gitignore ?? this.shouldUseGitIgnoreExcludes())) {
             void this.reloadIgnoreRules();
         }
     }
 
     /** Re-reads every ignore source; files that became ignored leave Pending. */
     public async reloadIgnoreRules(): Promise<void> {
-        if (!this.isRecording || this.baselineBuilding) {
+        if (this.baselineBuilding) {
+            this.refreshAfterCapture = true;
+            return;
+        }
+        if (!this.isRecording && !this.snapshotInitialized) {
             return;
         }
         await this.refreshIgnoreMatchers().catch(() => undefined);
@@ -425,6 +456,7 @@ export abstract class ReviewTracker extends PersistentReview {
         return {
             version: 1,
             roots: folders.map(folder => folder.uri.fsPath),
+            policies: Object.fromEntries(folders.map(folder => [folder.uri.fsPath, this.settingsFor(folder)])),
             excluded: [...this.fileSnapshots.keys()]
                 .filter(filePath => this.isPathIgnored(this.workspace.file(filePath)))
                 .sort((left, right) => left.localeCompare(right))
@@ -473,13 +505,19 @@ export abstract class ReviewTracker extends PersistentReview {
         try {
             while (true) {
                 const generation = this.ignoreMatcherRefreshGeneration;
+                const next = new Map<string, ProjectRules>();
+                const gitFiles = new Map<string, string[]>();
                 const ignoreMatchers = new Map<string, Ignore>();
                 const vscodeExcludeMatchers = new Map<string, VSCodeExcludeMatcher>();
                 const trackIncludeMatchers = new Map<string, VSCodeExcludeMatcher>();
 
                 try {
                     for (const folder of this.workspace.roots ?? []) {
-                        const matcher = await this.buildIgnoreMatcher(folder);
+                        const policy = new ProjectRules(this.workspace.projectRules?.(folder) ?? []);
+                        next.set(folder.uri.fsPath, policy);
+                        const files: string[] = [];
+                        const matcher = await this.buildIgnoreMatcher(folder, policy.gitignore, files);
+                        gitFiles.set(folder.uri.fsPath, files);
                         ignoreMatchers.set(folder.uri.fsPath, matcher);
                         vscodeExcludeMatchers.set(folder.uri.fsPath, this.buildVSCodeExcludeMatcher(folder));
                         const trackIncludeMatcher = this.buildTrackIncludeMatcher(folder);
@@ -498,11 +536,14 @@ export abstract class ReviewTracker extends PersistentReview {
                     continue;
                 }
 
+                this.project = next;
+                this.gitFiles = gitFiles;
                 this.ignoreMatchers = ignoreMatchers;
                 this.vscodeExcludeMatchers = vscodeExcludeMatchers;
                 this.trackIncludeMatchers = trackIncludeMatchers;
                 this.ignoreResultCache.clear();
-                this.pruneIgnoredTrackedChanges();
+                await this.applyScope();
+                if (generation !== this.ignoreMatcherRefreshGeneration) continue;
                 this.scheduleReviewScopeWrite();
                 return;
             }
@@ -511,15 +552,26 @@ export abstract class ReviewTracker extends PersistentReview {
         }
     }
 
+    private settingsFor(folder: Root): ScopeSettings {
+        const root = folder.uri.fsPath;
+        const policy = defaultScope(root, this.shouldUseUnityExcludes(), this.shouldUseLatexExcludes());
+        if (!this.shouldUseBuiltInExcludes()) {
+            policy.builtins = [];
+            policy.latexLogs = false;
+        }
+        policy.gitignore = this.shouldUseGitIgnoreExcludes();
+        policy.gitFiles = this.gitFiles.get(root);
+        policy.include = this.getTrackIncludePatterns(folder);
+        policy.exclude = this.getWatchExcludePatterns();
+        policy.binary = this.shouldSkipKnownBinaryFiles(folder);
+        for (const [source, key] of [['files', 'files.exclude'], ['search', 'search.exclude'], ['watcher', 'files.watcherExclude']] as const) {
+            if (this.shouldUseVSCodeExcludeSource(folder, source)) policy.vscode[key] = this.getVSCodeExcludePatterns(folder, key);
+        }
+        return policy;
+    }
+
     private getDefaultExcludePatterns(folder: Root): string[] {
-        const patterns = DEFAULT_EXCLUDE_DIRECTORY_NAMES.map(name => `**/${name}/`);
-        if (this.shouldUseUnityExcludes() && this.isUnityWorkspace(folder)) {
-            patterns.push(...UNITY_ROOT_EXCLUDE_DIRECTORY_NAMES.map(name => `/${name}/`));
-        }
-        if (this.shouldUseLatexExcludes()) {
-            patterns.push(...LATEX_OUTPUT_PATTERNS);
-        }
-        return patterns;
+        return defaultScope(folder.uri.fsPath, this.shouldUseUnityExcludes(), this.shouldUseLatexExcludes()).builtins;
     }
 
     private isUnityWorkspace(folder: Root): boolean {
@@ -529,6 +581,7 @@ export abstract class ReviewTracker extends PersistentReview {
     private getBaselineFindFilesExclude(
         folder: Root
     ): SearchPattern | null | undefined {
+        if (this.project.get(folder.uri.fsPath)?.expands) return null;
         const useBuiltInExcludes = this.shouldUseBuiltInExcludes();
         const useFilesExcludes = this.shouldUseVSCodeExcludeSource(folder, 'files');
         const filesAnalysis = useFilesExcludes
@@ -575,6 +628,7 @@ export abstract class ReviewTracker extends PersistentReview {
     }
 
     private getBaselineFindFilesInclude(folder: Root): SearchPattern {
+        if (this.project.get(folder.uri.fsPath)?.expands) return this.workspace.pattern(folder, '**/*');
         const patterns = this.getTrackIncludePatterns(folder);
         let pattern = '**/*';
         if (patterns.length === 1) {
@@ -631,8 +685,7 @@ export abstract class ReviewTracker extends PersistentReview {
         if (!/\.log$/i.test(filePath) || !this.shouldUseBuiltInExcludes() || !this.shouldUseLatexExcludes()) {
             return false;
         }
-        const stem = filePath.slice(0, -4);
-        return ['.tex', '.aux', '.fls'].some(ext => fs.existsSync(stem + ext));
+        return latexLog(filePath);
     }
 
     private shouldUseVSCodeExcludeSource(folder: Root, source: VSCodeExcludeSource): boolean {
@@ -700,10 +753,10 @@ export abstract class ReviewTracker extends PersistentReview {
     }
 
     private hasKnownBinaryExtension(filePath: string): boolean {
-        return KNOWN_BINARY_FILE_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+        return knownBinary(filePath);
     }
 
-    private async buildIgnoreMatcher(folder: Root): Promise<Ignore> {
+    private async buildIgnoreMatcher(folder: Root, useGit = this.shouldUseGitIgnoreExcludes(), files: string[] = []): Promise<Ignore> {
         const ig = ignore();
         const watchExcludes = this.getWatchExcludePatterns();
         const basePatterns = [
@@ -712,7 +765,7 @@ export abstract class ReviewTracker extends PersistentReview {
         ];
         ig.add(basePatterns);
 
-        if (this.shouldUseGitIgnoreExcludes()) {
+        if (useGit) {
             const infoExcludePath = path.join(folder.uri.fsPath, '.git', 'info', 'exclude');
             if (fs.existsSync(infoExcludePath)) {
                 try {
@@ -737,6 +790,7 @@ export abstract class ReviewTracker extends PersistentReview {
                     const content = await this.workspace.read(uri);
                     const text = new TextDecoder('utf-8').decode(content);
                     const relPath = this.toPosixPath(path.relative(folder.uri.fsPath, uri.fsPath));
+                    files.push(relPath);
                     const relDir = path.posix.dirname(relPath);
                     const prefix = relDir === '.' ? '' : `${relDir}/`;
                     this.addGitignorePatterns(ig, text, prefix);
@@ -760,32 +814,7 @@ export abstract class ReviewTracker extends PersistentReview {
     }
 
     private addGitignorePatterns(ig: Ignore, content: string, prefix: string): void {
-        if (!prefix) {
-            ig.add(content);
-            return;
-        }
-
-        ig.add(content.split(/\r?\n/).map(line => {
-            if (!line.trim() || line.startsWith('#')) {
-                return line;
-            }
-
-            const negated = line.startsWith('!');
-            let pattern = negated ? line.slice(1) : line;
-            if (!pattern) {
-                return line;
-            }
-
-            if (pattern.startsWith('/')) {
-                pattern = `${prefix}${pattern.slice(1)}`;
-            } else {
-                const pathPattern = pattern.endsWith('/') ? pattern.slice(0, -1) : pattern;
-                pattern = pathPattern.includes('/')
-                    ? `${prefix}${pattern}`
-                    : `${prefix}**/${pattern}`;
-            }
-            return negated ? `!${pattern}` : pattern;
-        }));
+        ig.add(content.split(/\r?\n/).map(line => gitPattern(line, prefix)));
     }
 
     private toPosixPath(value: string): string {
@@ -826,6 +855,8 @@ export abstract class ReviewTracker extends PersistentReview {
         if (this.shouldSkipKnownBinaryFiles(targetFolder) && this.hasKnownBinaryExtension(relPath)) {
             return { ignored: true, reason: 'Known binary file extension' };
         }
+        const project = this.project.get(targetFolder.uri.fsPath)?.decide(relPath);
+        if (project) return { ignored: !project.tracked, reason: 'project ' + project.rule?.kind + ' ' + project.pattern };
         const trackIncludeMatcher = this.trackIncludeMatchers.get(targetFolder.uri.fsPath);
         if (trackIncludeMatcher && !trackIncludeMatcher.ignores(relPath)) {
             return { ignored: true, reason: 'Outside trackInclude scope' };
@@ -848,12 +879,14 @@ export abstract class ReviewTracker extends PersistentReview {
             return false;
         }
 
-        // Companions can appear or disappear during a build, independently of cached path rules.
-        if (!isDirectory && this.isLatexLog(uri.fsPath)) {
-            return true;
-        }
         const relativePath = this.toPosixPath(path.relative(folder.uri.fsPath, uri.fsPath));
         const relPath = isDirectory ? `${relativePath}/` : relativePath;
+        const project = this.project.get(folder.uri.fsPath)?.decide(relPath);
+        if (project) {
+            return !project.tracked || (!isDirectory && this.shouldSkipKnownBinaryFiles(folder) && knownBinary(relPath));
+        }
+        // Companions can appear or disappear independently of cached path rules.
+        if (!isDirectory && this.isLatexLog(uri.fsPath)) return true;
         const cacheKey = `${folder.uri.fsPath}::${relPath}`;
         const cached = this.ignoreResultCache.get(cacheKey);
         if (cached !== undefined) {
@@ -862,14 +895,104 @@ export abstract class ReviewTracker extends PersistentReview {
 
         const trackIncludeMatcher = this.trackIncludeMatchers.get(folder.uri.fsPath);
         const outsideIncludeScope = trackIncludeMatcher !== undefined && !trackIncludeMatcher.ignores(relPath);
-        const knownBinary = !isDirectory &&
+        const binary = !isDirectory &&
             this.shouldSkipKnownBinaryFiles(folder) &&
             this.hasKnownBinaryExtension(relPath);
         const vscodeMatcher = this.vscodeExcludeMatchers.get(folder.uri.fsPath);
-        const ignored = outsideIncludeScope || knownBinary || matcher.ignores(relPath) ||
+        const ignored = outsideIncludeScope || binary || matcher.ignores(relPath) ||
             (vscodeMatcher?.ignores(relPath) ?? false);
         this.setIgnoreResultCache(cacheKey, ignored);
         return ignored;
+    }
+
+    private async applyScope(): Promise<void> {
+        const previous = this.previousRules;
+        const current = Object.fromEntries([...this.project].map(([root, policy]) => [root, policy.rules]));
+        const generation = this.recordingGeneration;
+        const changed = JSON.stringify(previous) !== JSON.stringify(current);
+        if (!this.snapshotInitialized || this.baselineBuilding) {
+            this.previousRules = current;
+            return;
+        }
+        const rejoin = new Set<string>();
+        let dirty = changed;
+        for (const file of this.fileSnapshots.keys()) {
+            const uri = this.workspace.file(file);
+            const folder = this.workspace.rootFor(uri);
+            if (!folder) continue;
+            const old = this.scopeHistory.get(file);
+            if (!this.isPathIgnored(uri)) {
+                if (old && !old.since) rejoin.add(file);
+                continue;
+            }
+            if (old && !old.since) continue;
+            const pending = this.trackedChanges.has(file) || this.restoredPending.has(file);
+            if (this.lastReviewDecision?.filePath === file) this.lastReviewDecision = undefined;
+            const root = folder.uri.fsPath;
+            const relative = this.toPosixPath(path.relative(root, file));
+            const project = this.project.get(root)!;
+            const decision = pending ? explainScope(root, relative, project, this.settingsFor(folder)) : undefined;
+            this.scopeHistory.set(file, { file, pending, decision });
+            dirty = true;
+        }
+        this.restoredPending.clear();
+        this.pruneIgnoredTrackedChanges();
+
+        // Only an explicit scope expansion discovers new members. Existing snapshots
+        // outside the transition are never reread or advanced.
+        for (const folder of this.workspace.roots ?? []) {
+            const root = folder.uri.fsPath;
+            const before = new ProjectRules(previous?.[root] ?? []);
+            const after = this.project.get(root)!;
+            const gitChanged = (before.gitignore ?? this.shouldUseGitIgnoreExcludes()) &&
+                !(after.gitignore ?? this.shouldUseGitIgnoreExcludes());
+            const delta = [...before.rules.filter(r => !after.rules.some(n => r.kind === n.kind && r.pattern === n.pattern)),
+                ...after.rules.filter(r => !before.rules.some(n => r.kind === n.kind && r.pattern === n.pattern))];
+            const needsDiscovery = delta.some(rule => {
+                if (rule.kind === 'gitignore') return false;
+                if (rule.kind === 'ignore' && after.rules.includes(rule) && !rule.pattern.startsWith('!')) return false;
+                if (rule.kind === 'only' || !rule.pattern.startsWith('/') || /[*?\\[]/.test(rule.pattern)) return true;
+                return !this.fileSnapshots.has(this.resolveFilePath(path.join(root, rule.pattern)));
+            });
+            if (!gitChanged && !needsDiscovery) continue;
+            const files = await this.workspace.list(this.getBaselineFindFilesInclude(folder), this.getBaselineFindFilesExclude(folder));
+            if (generation !== this.recordingGeneration) return;
+            for (const uri of files) {
+                const file = this.resolveFilePath(uri.fsPath);
+                if (this.fileSnapshots.has(file) || this.isPathIgnored(uri)) continue;
+                const relative = this.toPosixPath(path.relative(root, file));
+                if (before.decide(relative)?.tracked === false ||
+                    (after.decide(relative)?.tracked && !before.decide(relative)?.tracked) || gitChanged) {
+                    rejoin.add(this.rememberFilePath(file));
+                }
+            }
+        }
+        await this.runWithConcurrency([...rejoin], 8, async file => {
+            const result = await this.readFileSnapshot(this.workspace.file(file));
+            if (generation !== this.recordingGeneration || this.trackedChanges.has(file)) return;
+            this.fileSnapshots.delete(file);
+            this.baselineExistingFiles.delete(file);
+            this.filesWithoutTextBaseline.delete(file);
+            this.filesWithUnknownBaseline.delete(file);
+            this.filesAwaitingCreateConfirmation.delete(file);
+            this.observedFileFingerprints.delete(file);
+            if (result.kind === 'text') {
+                this.fileSnapshots.set(file, result.content);
+                this.baselineExistingFiles.add(file);
+                this.observedFileFingerprints.set(file, result.fingerprint);
+            } else if (result.kind !== 'missing') {
+                this.filesWithoutTextBaseline.add(file);
+            }
+            this.rememberReconciliationPath(file);
+            this.scopeHistory.set(file, { ...this.scopeHistory.get(file), file, pending: false, since: new Date().toISOString() });
+            dirty = true;
+        });
+        if (generation !== this.recordingGeneration) return;
+        this.previousRules = current;
+        if (dirty) {
+            this.schedulePersistState();
+            this.emitTrackChangesEvent({ fullRefresh: true });
+        }
     }
 
     private pruneIgnoredTrackedChanges(): void {
@@ -1553,6 +1676,8 @@ export abstract class ReviewTracker extends PersistentReview {
 
     private clearBaselineState(): string[] {
         const removedFiles = Array.from(this.trackedChanges.keys());
+        this.scopeHistory.clear();
+        this.previousRules = undefined;
         this.fileSnapshots.clear();
         this.baselineExistingFiles.clear();
         this.filesWithoutTextBaseline.clear();
@@ -1874,6 +1999,7 @@ export abstract class ReviewTracker extends PersistentReview {
         if (this.reviewScopeTimer) {
             clearTimeout(this.reviewScopeTimer);
             this.reviewScopeTimer = undefined;
+            await this.writeReviewScope();
         }
 
         this.disposeFileWatchers();

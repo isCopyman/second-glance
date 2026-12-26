@@ -147,6 +147,22 @@ Threads live in `~/.second-glance/comments` and follow the quoted text and its s
 They leave source files and Pending unchanged. Ask an agent to run `second-glance comments`
 to see them. See the [user guide](docs/user-guide.md#file-comments) for details.
 
+## Choose what to track
+
+Run these commands from the project root. Quote each pattern so the shell passes it through.
+
+```bash
+second-glance scope --json
+second-glance scope why "notes/draft.md"
+second-glance scope ignore "/output/" "*.tmp" --as codex --reason "Build output"
+second-glance scope only "*.md" "*.tex"
+second-glance scope track "/notes/draft.md"
+second-glance scope remove "/output/"
+second-glance scope gitignore on
+```
+
+The [scope guide](docs/user-guide.md#tracking-scope-and-language) explains precedence and the seven-day save counts. The sidebar and CLI share project rules in `~/.second-glance/scope/`. Expand **No longer tracking** below Pending to see who excluded a file and start again from its current disk contents.
+
 ## Pending for agents (the second-glance command)
 
 Add `~/.second-glance/bin` to your PATH. Coding agents and shell scripts can read what changed since the last review,

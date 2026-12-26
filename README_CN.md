@@ -135,6 +135,23 @@ WebView 顶部工具栏支持长行自动折行，但默认关闭；当前只在
 
 批注单独保存在 `~/.second-glance/comments`，靠原文和前后文定位，既不写入正文，也不改变待审状态。让 agent 运行 `second-glance comments` 就能看到。详见[使用指南](docs/user-guide.md#file-comments)。
 
+## 让助手管理追踪范围
+
+在项目根目录运行 `second-glance scope --json`，按目录和扩展名查看待审文件数与近七天观察到的保存次数。用 `scope why` 核对单个文件。
+
+```bash
+second-glance scope why "notes/draft.md"
+second-glance scope ignore "/output/" "*.tmp" --as codex --reason "构建产物"
+second-glance scope only "*.md" "*.tex"
+second-glance scope track "/notes/draft.md"
+second-glance scope remove "/output/"
+second-glance scope gitignore on
+```
+
+侧栏和命令行共用 `~/.second-glance/scope/` 下的项目规则。按项目规则、现有设置、内置规则的顺序判断，项目内后加的匹配项优先。`only` 替换白名单，范围内仍沿用已有过滤，`track` 可单独加回 Git 忽略的文件。`gitignore off` 跳过 Git 忽略规则，`remove gitignore` 恢复跟随设置。规则使用 .gitignore 写法，大小和二进制限制仍然有效。
+
+展开待审列表底部的「不再追踪」，可查看谁排除了文件，并从当前磁盘内容重新追踪。界面会显示新起点的时间，此前的改动不会补算成待审。
+
 ## 给 agent 看 Pending 和批注
 
 将 `~/.second-glance/bin` 加入 PATH 后，Claude Code、Codex 等编码 agent 可以直接读到上次审阅以来的改动，包括你自己的修改和直接写在正文里的批注。不需要 Git，也不需要 VS Code 开着。扩展在 `~/.second-glance/bin` 放两个启动脚本，Git Bash 等 shell 用 `second-glance`，Windows 命令行用 `second-glance.cmd`。它们用 VS Code 自带的运行时执行，不需要另装 Node.js。

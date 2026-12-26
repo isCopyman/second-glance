@@ -1,4 +1,5 @@
-import { settings } from './settings';
+import { changeRules, readRules, saveRules } from './projectScope';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { DiffTracker } from './diffTracker';
 import { resolveUiLanguage, uiText } from './uiLocalization';
@@ -8,6 +9,7 @@ type ScopeSection = 'include' | 'exclude';
 export class WatchExcludePanel {
     public static currentPanel: WatchExcludePanel | undefined;
 
+    private selectedRoot?: string;
     private readonly panel: vscode.WebviewPanel;
     private readonly extensionUri: vscode.Uri;
     private disposables: vscode.Disposable[] = [];
@@ -29,6 +31,9 @@ export class WatchExcludePanel {
             this.disposables
         );
 
+        this.disposables.push(this.diffTracker.onDidTrackChanges(event => {
+            if (event.fullRefresh) this.postCurrentScope();
+        }));
         this.panel.webview.html = this.getHtmlContent();
     }
 
@@ -72,42 +77,51 @@ export class WatchExcludePanel {
 
     private async handleMessage(message: {
         command: string;
-        includePatterns?: string[];
-        excludePatterns?: string[];
+        root?: string;
+        kind?: string;
+        patterns?: string[];
+        time?: string;
         testPath?: string;
     }) {
-        if (
-            message.command === 'save' &&
-            Array.isArray(message.includePatterns) &&
-            Array.isArray(message.excludePatterns)
-        ) {
-            const config = settings();
-            await config.update('trackInclude', message.includePatterns, vscode.ConfigurationTarget.Global);
-            await config.update('watchExclude', message.excludePatterns, vscode.ConfigurationTarget.Global);
-            void vscode.window.showInformationMessage(uiText('scopeSaved'));
-            await this.postCurrentScope();
+        if (message.command === 'global') {
+            await vscode.commands.executeCommand('workbench.action.openSettings', '@ext:highbro.second-glance');
             return;
         }
-
         if (message.command === 'reload') {
-            await this.postCurrentScope();
+            this.selectedRoot = message.root;
+            this.postCurrentScope();
+            return;
         }
-
-        if (message.command === 'testPath') {
-            const result = this.diffTracker.testIgnorePath(message.testPath);
-            this.panel.webview.postMessage({
-                command: 'testResult',
-                ...result
-            });
+        const root = this.selectedRoot;
+        if (!root || root !== message.root) return;
+        if (message.command === 'testPath' && message.testPath) {
+            const result = this.diffTracker.testIgnorePath(path.resolve(root, message.testPath));
+            void this.panel.webview.postMessage({ command: 'testResult', ...result });
+            return;
         }
+        if (!message.patterns?.length || !message.kind) return;
+        if (message.command === 'delete') {
+            const rules = readRules(root);
+            saveRules(root, rules.filter(rule => rule.kind !== message.kind ||
+                rule.pattern !== message.patterns?.[0] || rule.time !== message.time));
+        } else if (message.command === 'add') {
+            try {
+                changeRules(root, message.kind, message.patterns, 'user');
+            } catch (error) {
+                void vscode.window.showErrorMessage(String(error));
+                return;
+            }
+        } else return;
+        await this.diffTracker.reloadIgnoreRules();
+        this.postCurrentScope();
     }
 
-    private async postCurrentScope(): Promise<void> {
-        const config = settings();
-        this.panel.webview.postMessage({
-            command: 'setScope',
-            includePatterns: config.get<string[]>('trackInclude', []),
-            excludePatterns: config.get<string[]>('watchExclude', [])
+    private postCurrentScope(): void {
+        const roots = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
+        if (!this.selectedRoot || !roots.includes(this.selectedRoot)) this.selectedRoot = roots[0];
+        const root = this.selectedRoot;
+        void this.panel.webview.postMessage({
+            command: 'setScope', root, roots, rules: root ? readRules(root) : []
         });
     }
 
@@ -123,6 +137,7 @@ export class WatchExcludePanel {
         );
 
         const language = resolveUiLanguage();
+        const zh = language === 'zh-CN';
         const t = (key: Parameters<typeof uiText>[0]) => uiText(key, language);
         return /* html */ `<!DOCTYPE html>
 <html lang="${language}">
@@ -163,7 +178,7 @@ export class WatchExcludePanel {
         }
         textarea {
             width: 100%;
-            min-height: 140px;
+            min-height: 82px;
             resize: vertical;
             font-family: var(--vscode-editor-font-family);
             font-size: 12px;
@@ -173,6 +188,14 @@ export class WatchExcludePanel {
             padding: 8px;
             box-sizing: border-box;
         }
+        select {
+            max-width: 100%;
+            padding: 5px;
+            color: var(--vscode-dropdown-foreground);
+            background: var(--vscode-dropdown-background);
+        }
+        #rules li { margin: 6px 0; overflow-wrap: anywhere; }
+        #rules button { margin-left: 8px; }
         .scope-section {
             margin-top: 18px;
         }
@@ -220,27 +243,30 @@ export class WatchExcludePanel {
 </head>
 <body data-testing="${t('testing')}" data-ignored="${t('ignored')}" data-not-ignored="${t('notIgnored')}" data-focus="${this.initialFocusSection}">
     <h1>${t('trackingScopeTitle')}</h1>
-    <p>${t('effectiveRules')}</p>
-    <ul>
-        <li>${t('gitignoreFiles')}</li>
-        <li>${t('builtInDefaults')}</li>
-        <li>${t('vscodeExcludes')}</li>
-        <li>${t('binaryAndSize')}</li>
-    </ul>
-    <section class="scope-section" id="include-section">
-        <h2>${t('includedPatterns')}</h2>
-        <p>${t('includedPatternsHint')}</p>
-        <textarea id="include-patterns" spellcheck="false" aria-label="${t('includedPatterns')}"></textarea>
-    </section>
-    <section class="scope-section" id="exclude-section">
-        <h2>${t('customIgnorePatterns')}</h2>
-        <p>${t('customIgnorePatternsHint')}</p>
-        <textarea id="exclude-patterns" spellcheck="false" aria-label="${t('customIgnorePatterns')}"></textarea>
-    </section>
     <div class="actions">
-        <button id="save">${t('save')}</button>
-        <button id="reload" class="secondary">${t('reload')}</button>
+        <select id="root" aria-label="${zh ? '项目' : 'Project'}"></select>
+        <button id="global" class="secondary">${zh ? '全局设置' : 'Global settings'}</button>
     </div>
+    <section class="scope-section">
+        <h2>${zh ? '项目规则' : 'Project rules'}</h2>
+        <p>${zh ? '项目规则优先于设置和内置规则。按加入顺序生效，后加的例外优先。' :
+            'Project rules take priority over settings and built-ins. Later exceptions win.'}</p>
+        <ul id="rules"></ul>
+        <p>${t('binaryAndSize')}</p>
+        <button id="git-on" class="secondary">${zh ? '遵守 .gitignore' : 'Honor .gitignore'}</button>
+        <button id="git-off" class="secondary">${zh ? '跳过 .gitignore' : 'Bypass .gitignore'}</button>
+    </section>
+    <section class="scope-section">
+        <h2>${zh ? '添加规则' : 'Add rules'}</h2>
+        <p>${zh ? '每行一条，使用 .gitignore 写法。只追踪会替换项目白名单，追踪可单独加回文件。' :
+            'One .gitignore pattern per line. Only replaces the project allowlist. Track adds exceptions.'}</p>
+        <textarea id="patterns" spellcheck="false" aria-label="${t('trackingScopeTitle')}"></textarea>
+        <div class="actions">
+            <button id="ignore">${zh ? '排除' : 'Ignore'}</button>
+            <button id="track">${zh ? '追踪' : 'Track'}</button>
+            <button id="only">${zh ? '只追踪' : 'Only'}</button>
+        </div>
+    </section>
     <p class="test-hint">${t('testPathHint')}</p>
     <div class="test">
         <input id="test-path" type="text" placeholder="${t('testPathPlaceholder')}" />

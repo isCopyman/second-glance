@@ -8,6 +8,7 @@ export { REVIEW_SCOPE_FILE, ReviewScope, StoredBaseline, PendingFile, computePen
 export const EXTENSION_STORAGE_NAME = 'highbro.second-glance';
 
 export interface ReviewStore {
+    policies?: ReviewScope['policies'];
     directory: string;
     roots: string[];
     /** Undefined until the extension has written its scope. */
@@ -60,7 +61,7 @@ export function listReviewStores(workspaceStorage: string): ReviewStore[] {
         const scope = readScope(directory);
         const roots = scope?.roots ?? rootsFromWorkspaceJson(path.join(workspaceStorage, entry, 'workspace.json'));
         if (roots.length > 0) {
-            stores.push({ directory, roots, excluded: scope?.excluded });
+            stores.push({ directory, roots, excluded: scope?.excluded, policies: scope?.policies });
         }
     }
     return stores;

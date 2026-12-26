@@ -1,4 +1,6 @@
 import { settings } from './settings';
+import { changeRules } from './projectScope';
+import { exclusionRuleFor } from './reviewExclusion';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { ChangeBlock, DiffTracker, FileDiff } from './diffTracker';
@@ -37,6 +39,7 @@ export interface PendingPanelFile {
 }
 
 export interface PendingPanelState {
+    scope: { file: string; label: string; author?: string; reason?: string; rule?: string; since?: string }[];
     canResume: boolean;
     decisionId?: number;
     recordingState: 'idle' | 'building' | 'ready';
@@ -154,6 +157,14 @@ export class PendingReviewPanel implements vscode.WebviewViewProvider, vscode.Di
             decisionId: this.diffTracker.getLastReviewDecision()?.id,
             showFolders: config.get<boolean>('showFolders', false),
             files: changes.map(change => this.toPanelFile(change)),
+            scope: Array.from(this.diffTracker.scopeHistory.values())
+                .filter(record => record.pending || record.since)
+                .map(({ file, decision, since }) => ({
+                    file, label: this.toWorkspaceRelative(file), since,
+                    author: decision?.rule?.author,
+                    reason: decision?.rule?.reason,
+                    rule: [decision?.rule?.kind ?? decision?.source, decision?.pattern].filter(Boolean).join(' ')
+                })),
             totals: {
                 files: changes.length,
                 added: totals.added,
@@ -243,6 +254,18 @@ export class PendingReviewPanel implements vscode.WebviewViewProvider, vscode.Di
             case 'ready':
                 this.refresh();
                 return;
+            case 'trackAgain': {
+                const file = message.filePath;
+                if (!file || !this.diffTracker.scopeHistory.get(file)?.pending) return;
+                const root = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file))?.uri.fsPath;
+                const pattern = root && exclusionRuleFor(root, file, false);
+                if (root && pattern) {
+                    changeRules(root, 'track', [pattern], 'user');
+                    await this.diffTracker.reloadIgnoreRules();
+                    this.refresh();
+                }
+                return;
+            }
             case 'toggleFile':
                 this.toggleFile(message.filePath, message.expanded);
                 return;

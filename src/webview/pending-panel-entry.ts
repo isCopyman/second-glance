@@ -34,6 +34,7 @@ interface FileState {
 }
 
 interface PanelState {
+    scope: { file: string; label: string; author?: string; reason?: string; rule?: string; since?: string }[];
     canResume: boolean;
     decisionId?: number;
     recordingState: 'idle' | 'building' | 'ready';
@@ -137,6 +138,38 @@ function appendStats(parent: HTMLElement, added: number, deleted: number): void 
     parent.appendChild(stats);
 }
 
+const openSections = new Set<string>();
+
+function appendScope(container: HTMLElement, state: PanelState): void {
+    const zh = state.strings.language === 'zh-CN';
+    for (const key of ['stopped', 'resumed']) {
+        const stopped = key === 'stopped';
+        const entries = state.scope.filter(entry => stopped ? !entry.since : entry.since);
+        if (!entries.length) continue;
+        const section = element('details', 'scope-footer');
+        section.open = openSections.has(key);
+        const heading = stopped ? (zh ? '不再追踪' : 'No longer tracking') : (zh ? '已重新追踪' : 'Tracking again');
+        section.appendChild(element('summary', '', heading + ' ' + entries.length + (zh ? ' 个' : '')));
+        section.addEventListener('toggle', () => section.open ? openSections.add(key) : openSections.delete(key));
+        for (const entry of entries) {
+            const row = element('div', 'scope-file');
+            row.appendChild(element('strong', '', entry.label));
+            const author = entry.author === 'user' ? (zh ? '我' : 'Me') : entry.author;
+            row.appendChild(element('div', '', [entry.rule, author, entry.reason].filter(Boolean).join(' · ')));
+            if (entry.since) {
+                row.appendChild(element('div', '', (zh ? '从此时的磁盘内容开始追踪 ' : 'Disk baseline from ') +
+                    new Date(entry.since).toLocaleString(state.strings.language)));
+            } else {
+                const button = element('button', '', zh ? '从当前磁盘内容重新追踪' : 'Track from current disk contents');
+                button.addEventListener('click', () => vscode.postMessage({ command: 'trackAgain', filePath: entry.file }));
+                row.appendChild(button);
+            }
+            section.appendChild(row);
+        }
+        container.appendChild(section);
+    }
+}
+
 function render(state: PanelState): void {
     if (!app) return;
     rememberedScrollTop = window.scrollY || rememberedScrollTop;
@@ -175,6 +208,7 @@ function render(state: PanelState): void {
             }));
         }
         app.appendChild(empty);
+        appendScope(app, state);
         rememberedScrollTop = 0;
         saveViewState();
         restoringScroll = false;
@@ -188,6 +222,7 @@ function render(state: PanelState): void {
         for (const file of state.files) list.appendChild(renderFile(file, true, state.strings));
         app.appendChild(list);
     }
+    appendScope(app, state);
     requestAnimationFrame(() => {
         window.scrollTo(0, rememberedScrollTop);
         requestAnimationFrame(() => {

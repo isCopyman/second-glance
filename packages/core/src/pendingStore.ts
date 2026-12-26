@@ -11,6 +11,7 @@ export const MAX_TRACKABLE_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
 /** Written by the extension: its workspace roots and the baseline files its rules now exclude. */
 export interface ReviewScope {
+    policies?: Record<string, import('./scopeRules').ScopeSettings>;
     version: 1;
     roots: string[];
     excluded: string[];

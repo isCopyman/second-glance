@@ -12,6 +12,7 @@ export type Observation =
     | { kind: 'saved'; document: SavedDocument };
 
 export interface WorkspaceHost {
+    projectRules?(root: Root): import('./scopeRules').ProjectRule[];
     readonly roots: readonly Root[] | undefined;
     rootFor(file: FileRef): Root | undefined;
     file(path: string): FileRef;

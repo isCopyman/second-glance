@@ -162,7 +162,7 @@ const SETTINGS: SettingGroup[] = [
             { kind: 'action', id: 'trackInclude', label: 'editTrackIncludes', command: 'secondGlance.editTrackIncludes', icon: 'list-filter', description: 'includeDescription' },
             { kind: 'action', id: 'watchExclude', label: 'editCustomIgnores', command: 'secondGlance.editWatchExcludes', icon: 'exclude', description: 'ignoreDescription' },
             { kind: 'boolean', key: 'skipKnownBinaryFiles', label: 'skipBinary' },
-            { kind: 'boolean', key: 'useGitIgnoreExcludes', label: 'gitignore', helpText: 'helpGitignore' },
+            { kind: 'action', id: 'projectGitignore', label: 'gitignore', command: 'secondGlance.editWatchExcludes', icon: 'git-branch', description: 'helpGitignore' },
             { kind: 'boolean', key: 'useBuiltInExcludes', label: 'builtInIgnores' },
             { kind: 'boolean', key: 'useUnityExcludes', label: 'unityIgnores' },
             { kind: 'boolean', key: 'useLatexExcludes', label: 'latexIgnores' },

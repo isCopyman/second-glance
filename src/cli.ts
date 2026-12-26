@@ -1,4 +1,7 @@
 import * as fs from 'fs';
+import { runScope } from './scopeCommand';
+import { readRules } from './projectScope';
+import { ProjectRules } from '../packages/core';
 import * as path from 'path';
 import { addComment, agentName, listComments, replyToComment, resolveComment } from './commentCommand';
 import { CommentStore } from './commentStore';
@@ -16,10 +19,15 @@ import {
 const USAGE = `Usage: second-glance <command> [options] [paths...]
 
 Second Glance Pending: what changed since the last review (Keep or Reject), by anyone, compared
-with the saved files on disk; the history of saves; and comments on the files. Nothing here
-changes a file or a review decision. Paths default to the whole review root.
+with the saved files on disk, the history of saves, comments and project rules.
+Scope and comment commands write private data only. Paths default to the whole review root.
 
 Commands:
+  scope [--json]             Project rules, Pending counts and saves over seven days.
+  scope why <file>           Explain which rule applies.
+  scope ignore|track|only <pattern...> [--reason <text>] [--as <name>]
+  scope remove <pattern>     Remove a project rule. Use gitignore to reset Git handling.
+  scope gitignore on|off     Follow or bypass Git ignore rules for this project.
   status [paths...]          List files with Pending changes and their line counts.
   diff [paths...]            Unified diff of the Pending changes against the review baseline.
   diff --words [paths...]    Only the changed text, marked [-removed-] and {+added+}.
@@ -42,9 +50,10 @@ Options:
   -m, --message <s>   Comment or reply text in Markdown; - reads it from standard input.
   --quote <text>      comment: the exact text to comment on.
   --line <n>          comment: the line to comment on, or which match of --quote.
-  --as <name>         comment, reply, resolve: your name, such as codex (default agent).
+  --as <name>         scope, comment, reply, resolve: your name, such as codex (default agent).
+  --reason <text>     Explain why a project rule was added.
   --all               comments: include resolved ones.
-  --json              Print status, history, show or comments as JSON.
+  --json              Print scope, status, history, show or comments as JSON.
   --storage <dir>     VS Code workspaceStorage directory.
   -h, --help          Show this help.`;
 
@@ -65,6 +74,7 @@ interface Options {
     quote?: string;
     line?: number;
     author?: string;
+    reason?: string;
     all: boolean;
 }
 
@@ -134,6 +144,8 @@ function parseArguments(args: string[]): Options {
             options.quote = textValue(argument, args[++index]);
         } else if (argument === '--as') {
             options.author = textValue(argument, args[++index]);
+        } else if (argument === '--reason') {
+            options.reason = textValue(argument, args[++index]);
         } else if (argument === '--line') {
             options.line = Number(args[++index]);
             if (!Number.isInteger(options.line) || options.line < 1) {
@@ -199,6 +211,16 @@ export function run(args: string[], cwd: string, write: (text: string) => void, 
     if (COMMENT_COMMANDS.includes(options.command)) {
         return runComments(options, cwd, write, warn);
     }
+    if (options.command === 'scope') {
+        const storage = options.storage ?? process.env.SECOND_GLANCE_WORKSPACE_STORAGE ?? defaultWorkspaceStorage();
+        const selected = selectReviewStore(listReviewStores(storage), cwd);
+        try {
+            return runScope(selected?.root ?? cwd, selected?.store, cwd, options, write);
+        } catch (error) {
+            warn((error as Error).message);
+            return 2;
+        }
+    }
     if (!['status', 'diff', 'history', 'show'].includes(options.command)) {
         warn(`Unknown command ${options.command}\n\n${USAGE}`);
         return 2;
@@ -261,12 +283,13 @@ export function run(args: string[], cwd: string, write: (text: string) => void, 
     }
 
     const root = selected.root;
+    const project = new ProjectRules(readRules(root));
     const pending = computePending(
         baseline,
         selected.store.excluded ?? [],
-        filePath => targets.length === 0
-            ? isWithin(root, filePath)
-            : targets.some(target => isWithin(target, filePath))
+        filePath => isWithin(root, filePath) &&
+            (!targets.length || targets.some(target => isWithin(target, filePath))) &&
+            project.decide(toPosix(path.relative(root, filePath)))?.tracked !== false
     );
     const context = options.context ?? (options.words ? 0 : 3);
     const files = pending.map(file => {

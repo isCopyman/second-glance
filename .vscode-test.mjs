@@ -8,7 +8,10 @@ const host = {
     version: 'stable',
     extensionDevelopmentPath: repositoryRoot,
     // Never the user's own comments in ~/.second-glance.
-    env: { SECOND_GLANCE_COMMENTS: path.join(repositoryRoot, '.vscode-test', 'comments') },
+    env: {
+        SECOND_GLANCE_COMMENTS: path.join(repositoryRoot, '.vscode-test', 'comments'),
+        SECOND_GLANCE_SCOPE: path.join(repositoryRoot, '.vscode-test', 'scope-' + process.pid)
+    },
     workspaceFolder: path.join(repositoryRoot, 'test', 'fixtures', 'workspace'),
     launchArgs: [
         '--disable-extensions',
