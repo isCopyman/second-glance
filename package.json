@@ -2,7 +2,7 @@
   "name": "second-glance",
   "displayName": "Second Glance",
   "description": "%extension.description%",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "publisher": "highbro",
   "author": "virtushda (fork from TinyTigerPan (Fork from Wizyoung))",
   "icon": "resources/marketplace-icon.png",

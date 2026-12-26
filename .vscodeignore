@@ -34,3 +34,15 @@ tsconfig*.json
 # Agent worktrees and local agent state live inside the repo checkout.
 .claude/**
 **/*.tsbuildinfo
+
+# Only ship the manifest icons and the Node runtime builds of dependencies.
+resources/diff*.png
+resources/inline*.png
+resources/webview*.png
+resources/marketplace-icon*.svg
+node_modules/diff/dist/**
+node_modules/diff/libesm/**
+node_modules/diff/eslint.config.mjs
+node_modules/diff/*.md
+node_modules/ignore/legacy.js
+node_modules/ignore/README.md

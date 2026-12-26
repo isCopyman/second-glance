@@ -4,6 +4,12 @@
 
 ## English
 
+### 0.23.0
+
+- Manage tracking per project from the sidebar or `second-glance scope`. See who added each rule, check why a path is tracked, and compare Pending counts with seven days of save activity.
+- Exclude generated files, limit review to selected patterns, or track individual Git-ignored notes. Changes apply without reloading or editing workspace settings. Git metadata always stays out of review.
+- Expand **No longer tracking** below Pending to see excluded changes and start tracking a file again from its current disk contents. The sidebar shows when tracking resumed.
+
 ### 0.22.0
 
 - Click the Pending file count or run **Second Glance: Review All Pending Changes**. Review files in sidebar order in one tab, with inline word changes and on-demand rendering. No proposed APIs are required.
@@ -367,6 +373,12 @@ Requires VS Code 1.145 or later for the stable Timeline API.
 - Clear diffs
 
 ## 中文
+
+### 0.23.0
+
+- 在侧栏或用 `second-glance scope` 按项目管理追踪范围。可查规则的添加人和时间、单个文件命中的规则，以及各目录和扩展名的待审数与近七天保存次数。
+- 可排除生成物、只审指定范围，或单独加回 Git 忽略的笔记。改完立即生效，无需重载窗口或修改工作区设置。Git 元数据始终不进入审阅。
+- 被排除的待审文件收在列表底部的「不再追踪」。展开后可查看原因，从当前磁盘内容重新追踪，侧栏会显示新的起点时间。
 
 ### 0.22.0
 

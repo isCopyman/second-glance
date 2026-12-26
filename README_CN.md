@@ -6,11 +6,14 @@
 
 Second Glance 在本地保存一份你确认过的内容，随时和磁盘上的最新版本对比。即使重启 VS Code，也能从上次停下的地方接着审。没有 Git 的文件夹也能用。
 
+![全部待审把七个文件的改动放在同一页，左侧选文件，右侧逐处保留或拒绝。](docs/images/hero-wide.png)
+
 ## 安装后试一次
 
-1. 在 **VS Code 1.145 或更高版本**中，打开「扩展 → … → 从 VSIX 安装」，选择 `second-glance-<版本号>.vsix`。如果手头是源码，在仓库根目录依次运行 `npm ci` 和 `npm run package` 就能生成安装包。
-2. 打开一个文件夹。首次使用时，等状态栏显示「基线已就绪」，再改一行文字并保存。
-3. 在侧栏打开 **Second Glance → 待审变更**，点文件名。选「保留」，扩展就记住这次修改，文件保持原样。选「拒绝」，扩展会把这一处改回旧文。两种操作都不会暂存或提交 Git 变更。
+1. 使用 **VS Code 1.145 或更高版本**。在下载目录运行 `code --install-extension second-glance-0.23.0.vsix`，也可以在「扩展 → … → 从 VSIX 安装」里选择这个文件。如果手头是源码，在仓库根目录依次运行 `npm ci` 和 `npm run package` 就能生成安装包。
+2. 打开一个已有文本文件的文件夹。等状态栏短暂显示「基线已就绪」，随后变为「正在监听」。在原文件里改一行并保存。
+3. 点活动栏的 **Second Glance**。等文件出现在「待审变更」中，点列表上方的文件数，打开「全部待审」。点改动旁的「保留」，刚才保存的文字会留在文件中。
+4. 再改同一行并保存，回到「全部待审」点这处改动旁的「拒绝」。文件会恢复到上一步保留的版本。整个过程无需 Git 或试验接口。
 
 从 DiffTrackerPlus 升级时，请先停用旧扩展并重新加载窗口。[查看旧数据迁移说明](CHANGELOG.md#中文)。
 
@@ -135,22 +138,15 @@ WebView 顶部工具栏支持长行自动折行，但默认关闭；当前只在
 
 批注单独保存在 `~/.second-glance/comments`，靠原文和前后文定位，既不写入正文，也不改变待审状态。让 agent 运行 `second-glance comments` 就能看到。详见[使用指南](docs/user-guide.md#file-comments)。
 
-## 让助手管理追踪范围
+## 让 agent 管追踪范围
 
-在项目根目录运行 `second-glance scope --json`，按目录和扩展名查看待审文件数与近七天观察到的保存次数。用 `scope why` 核对单个文件。
+把 `~/.second-glance/bin` 加到 PATH 后，agent 就能在项目根目录查看待审数和保存频率、排除生成物，或单独加回被忽略的笔记。
 
 ```bash
-second-glance scope why "notes/draft.md"
-second-glance scope ignore "/output/" "*.tmp" --as codex --reason "构建产物"
-second-glance scope only "*.md" "*.tex"
-second-glance scope track "/notes/draft.md"
-second-glance scope remove "/output/"
-second-glance scope gitignore on
+second-glance scope --json
+second-glance scope ignore "/output/" --as codex --reason "构建产物"
+second-glance scope track "/notes/draft.md" --as codex
 ```
-
-侧栏和命令行共用 `~/.second-glance/scope/` 下的项目规则。按项目规则、现有设置、内置规则的顺序判断，项目内后加的匹配项优先。`only` 替换白名单，范围内仍沿用已有过滤，`track` 可单独加回 Git 忽略的文件。`gitignore off` 跳过 Git 忽略规则，`remove gitignore` 恢复跟随设置。规则使用 .gitignore 写法，大小和二进制限制仍然有效。
-
-展开待审列表底部的「不再追踪」，可查看谁排除了文件，并从当前磁盘内容重新追踪。界面会显示新起点的时间，此前的改动不会补算成待审。
 
 ## 给 agent 看 Pending 和批注
 
@@ -210,3 +206,5 @@ npm run package
 ## 许可与来源
 
 Second Glance 最早从 Wizyoung/diff-tracker 及其后续分支 TinyTigerPan、virtushda 演变而来，采用 [MIT 许可证](LICENSE)。随附依赖和改编自 VS Code 的代码见 [第三方声明](THIRD-PARTY-NOTICES)。
+
+友情链接：[LINUX DO](https://linux.do)
