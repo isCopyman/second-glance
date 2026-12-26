@@ -52,8 +52,18 @@ try {
     `, target.fsPath], { encoding: 'utf8' });
     assert.equal(child.status, 86, child.stderr);
     await assert.rejects(readdir(target.fsPath), { code: 'ENOENT' });
+    const [partial] = (await readdir(workspace)).filter(name => name.startsWith(newer + '.staging-'));
+    assert.ok(partial);
+    const active = target.fsPath + '.staging-' + process.pid + '-abcdef';
+    await put(path.join(active, 'session-state.json'), 'in progress');
+    await put(path.join(target.fsPath + '.staging-ABC123', 'session-state.json'), 'old partial');
+    await put(path.join(target.fsPath + '.staging-not-ours', 'notes'), 'leave alone');
     const destinations = [target, { fsPath: path.join(global, newer) }];
     assert.deepEqual(await migrateLegacyStorage(destinations), destinations);
+    await assert.rejects(readdir(path.join(workspace, partial)), { code: 'ENOENT' });
+    await assert.rejects(readdir(target.fsPath + '.staging-ABC123'), { code: 'ENOENT' });
+    assert.deepEqual(await readdir(active), ['session-state.json']);
+    assert.deepEqual(await readdir(target.fsPath + '.staging-not-ours'), ['notes']);
     await migrateComments(root);
     for (const file of [...objects, 'session-state.json', 'activity/journal.jsonl']) {
         assert.equal(await digest(path.join(target.fsPath, file)), await digest(path.join(source, file)));
